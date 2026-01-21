@@ -13,6 +13,7 @@ import { animalMachine } from '../machine/animalMachine';
 import type { AnimalContext, GrooveId } from '../machine/types';
 import { routeUtterance, getGrooveFromIntent, type RouteResult } from '../voice/intentRouter';
 import { getStateString } from '../runtime/interpret';
+import { speak } from '../adapters/ttsAdapter';
 
 import {
   StatePanel,
@@ -53,10 +54,11 @@ export function AppShell() {
     setVoiceLog(prev => [...prev.slice(-99), { timestamp: new Date(), type, message }]);
   };
   
-  // Log animal line changes
+  // Log animal line changes and speak via TTS
   useEffect(() => {
     if (context.animalLine && context.animalLine !== prevAnimalLine.current) {
       addLog('animal', `Animal: "${context.animalLine}"`);
+      speak(context.animalLine); // Speak via ElevenLabs TTS
       prevAnimalLine.current = context.animalLine;
     }
   }, [context.animalLine]);

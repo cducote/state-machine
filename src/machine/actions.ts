@@ -74,7 +74,16 @@ export const clearAnimalLine = assign({
 
 export const setNarrationLine = assign({
   animalLine: ({ event }: any) => {
-    if (event.type === 'NARRATION_READY') return event.line;
+    // XState v5 promise actors return output in event.output
+    if (event.output && event.output.line) {
+      console.log('[Action] setNarrationLine:', event.output.line);
+      return event.output.line;
+    }
+    // Fallback for NARRATION_READY event (if used directly)
+    if (event.type === 'NARRATION_READY' && event.line) {
+      return event.line;
+    }
+    console.log('[Action] setNarrationLine: no line found in event', event);
     return '';
   },
   narrationPending: false,

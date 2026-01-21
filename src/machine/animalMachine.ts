@@ -10,9 +10,10 @@
  * 
  * State Hierarchy:
  * - idleArmed (powered on, not listening)
+ * - speaking (LLM narration in progress)
+ *   - wake, askVibe, auditionIntro, unsure, jamming, bargeIn, sessionEnd
  * - idleListening (wake word received, awaiting command)
  * - sessionActive (parent state for active jam session)
- *   - askingVibe (prompting for groove style)
  *   - waitingForRequest (expecting groove description)
  *   - lookingUpGrooves (async search in progress)
  *   - announceAudition (brief pause before playing)
@@ -37,6 +38,7 @@ import { actions } from './actions';
 // Actors
 import { barTimerActor, announceTimerActor } from '../actors/playbackActor';
 import { grooveSearchActor } from '../actors/grooveSearchActor';
+import { narrationActor } from '../actors/narrationActor';
 
 // ============================================================================
 // MACHINE DEFINITION
@@ -65,17 +67,158 @@ export const animalMachine = setup({
       exit: ['logExit'],
       on: {
         WAKE: {
-          target: 'idleListening',
-          actions: ['setWakeLine'],
+          target: 'speaking.wake',
         },
         // Allow NEW_SESSION without wake word (implicit wake)
         NEW_SESSION: {
-          target: 'sessionActive',
-          actions: ['initSession', 'setAskVibeLine'],
+          target: 'speaking.askVibe',
+          actions: ['initSession'],
         },
         STOP: {
           target: 'idleArmed',
           actions: ['resetContext'],
+        },
+      },
+    },
+    
+    // ========================================================================
+    // SPEAKING - LLM narration in progress
+    // ========================================================================
+    speaking: {
+      description: 'Animal is generating a response via LLM.',
+      initial: 'wake', // Required by XState, but we always target specific substates
+      
+      states: {
+        // Wake greeting
+        wake: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'wake' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.idleListening',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.idleListening',
+              actions: ['setWakeLine'], // Fallback
+            },
+          } as any,
+        },
+        
+        // Ask vibe (after NEW_SESSION)
+        askVibe: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'askVibe' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.waitingForRequest',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.waitingForRequest',
+              actions: ['setAskVibeLine'], // Fallback
+            },
+          } as any,
+        },
+        
+        // Audition intro (after groove lookup)
+        auditionIntro: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: ({ context }: { context: AnimalContext }) => ({ 
+              kind: 'auditionIntro' as const,
+              candidates: context.candidates,
+            }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.announceAudition',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.announceAudition',
+              actions: ['setAuditionIntroLine'], // Fallback
+            },
+          } as any,
+        },
+        
+        // Unsure prompt
+        unsure: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'unsure' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.unsureSelection',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.unsureSelection',
+              actions: ['setUnsureLine'], // Fallback
+            },
+          } as any,
+        },
+        
+        // Jamming confirmation
+        jamming: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: ({ context }: { context: AnimalContext }) => ({ 
+              kind: 'jamming' as const,
+              selectedGroove: context.selectedGroove,
+            }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.jamming',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.jamming',
+              actions: ['setJammingLine'], // Fallback
+            },
+          } as any,
+        },
+        
+        // Barge in response
+        bargeIn: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'bargeIn' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.waitingForRequest',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.waitingForRequest',
+              actions: ['setBargeInLine'], // Fallback
+            },
+          } as any,
+        },
+        
+        // Session end
+        sessionEnd: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'sessionEnd' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.idleArmed',
+              actions: ['setNarrationLine', 'resetContext'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.idleArmed',
+              actions: ['setSessionEndLine', 'resetContext'], // Fallback
+            },
+          } as any,
         },
       },
     },
@@ -89,12 +232,11 @@ export const animalMachine = setup({
       exit: ['logExit'],
       on: {
         NEW_SESSION: {
-          target: 'sessionActive',
-          actions: ['initSession', 'setAskVibeLine'],
+          target: 'speaking.askVibe',
+          actions: ['initSession'],
         },
         END_SESSION: {
-          target: 'idleArmed',
-          actions: ['setSessionEndLine'],
+          target: 'speaking.sessionEnd',
         },
         STOP: {
           target: 'idleArmed',
@@ -108,17 +250,16 @@ export const animalMachine = setup({
     // ========================================================================
     sessionActive: {
       description: 'Active jam session in progress.',
-      initial: 'askingVibe',
+      initial: 'waitingForRequest',
       
       // Events that can exit from any substate
       on: {
         NEW_SESSION: {
-          target: 'sessionActive',
-          actions: ['initSession', 'setAskVibeLine'],
+          target: 'speaking.askVibe',
+          actions: ['initSession'],
         },
         END_SESSION: {
-          target: 'idleArmed',
-          actions: ['resetContext', 'setSessionEndLine'],
+          target: 'speaking.sessionEnd',
         },
         STOP: {
           target: 'idleArmed',
@@ -127,19 +268,6 @@ export const animalMachine = setup({
       },
       
       states: {
-        // ----------------------------------------------------------------------
-        // ASKING VIBE - Animal prompts for groove style
-        // ----------------------------------------------------------------------
-        askingVibe: {
-          description: 'Animal is asking what vibe/style you want.',
-          entry: ['logEntry'],
-          exit: ['logExit'],
-          // Brief state, immediately transitions to waiting
-          always: {
-            target: 'waitingForRequest',
-          },
-        },
-        
         // ----------------------------------------------------------------------
         // WAITING FOR REQUEST - Expecting groove description
         // ----------------------------------------------------------------------
@@ -169,8 +297,8 @@ export const animalMachine = setup({
               tempoBpm: context.tempoBpm,
             }),
             onDone: {
-              target: 'announceAudition',
-              actions: ['storeCandidates', 'setAuditionIntroLine'],
+              target: '#animalVoiceFlow.speaking.auditionIntro',
+              actions: ['storeCandidates'],
             },
             onError: {
               target: '#animalVoiceFlow.error',
@@ -214,17 +342,17 @@ export const animalMachine = setup({
             },
             // Interrupt and select during audition
             SELECT_GROOVE: {
-              target: 'jamming',
-              actions: ['selectGroove', 'setJammingLine'],
+              target: '#animalVoiceFlow.speaking.jamming',
+              actions: ['selectGroove'],
             },
             // Handle unclear utterance
             UNCLEAR_UTTERANCE: {
-              target: 'unsureSelection',
-              actions: ['incrementUnsure', 'setUnsureLine'],
+              target: '#animalVoiceFlow.speaking.unsure',
+              actions: ['incrementUnsure'],
             },
             BARGE_IN: {
-              target: 'waitingForRequest',
-              actions: ['stopPlayback', 'setBargeInLine'],
+              target: '#animalVoiceFlow.speaking.bargeIn',
+              actions: ['stopPlayback'],
             },
           },
           always: [
@@ -235,8 +363,7 @@ export const animalMachine = setup({
             },
             {
               guard: 'auditionComplete',
-              target: 'unsureSelection',
-              actions: ['setUnsureLine'],
+              target: '#animalVoiceFlow.speaking.unsure',
               description: 'Audition finished without selection, prompt for choice',
             },
           ],
@@ -251,12 +378,12 @@ export const animalMachine = setup({
           exit: ['logExit'],
           on: {
             SELECT_GROOVE: {
-              target: 'jamming',
-              actions: ['selectGroove', 'setJammingLine'],
+              target: '#animalVoiceFlow.speaking.jamming',
+              actions: ['selectGroove'],
             },
             FALLBACK_SELECT: {
-              target: 'jamming',
-              actions: ['selectGroove', 'setJammingLine'],
+              target: '#animalVoiceFlow.speaking.jamming',
+              actions: ['selectGroove'],
             },
             // Another unclear utterance
             UNCLEAR_UTTERANCE: [
@@ -272,8 +399,8 @@ export const animalMachine = setup({
               },
             ],
             BARGE_IN: {
-              target: 'waitingForRequest',
-              actions: ['stopPlayback', 'setBargeInLine'],
+              target: '#animalVoiceFlow.speaking.bargeIn',
+              actions: ['stopPlayback'],
             },
           },
           // Check on entry if we should enable fallback
@@ -299,8 +426,8 @@ export const animalMachine = setup({
               actions: ['incrementLoopBars'],
             },
             BARGE_IN: {
-              target: 'waitingForRequest',
-              actions: ['stopPlayback', 'setBargeInLine'],
+              target: '#animalVoiceFlow.speaking.bargeIn',
+              actions: ['stopPlayback'],
               description: 'Pause loop and return to listening',
             },
           },
@@ -323,8 +450,8 @@ export const animalMachine = setup({
       exit: ['logExit'],
       on: {
         NEW_SESSION: {
-          target: 'sessionActive',
-          actions: ['initSession', 'setAskVibeLine'],
+          target: 'speaking.askVibe',
+          actions: ['initSession'],
         },
         STOP: {
           target: 'idleArmed',

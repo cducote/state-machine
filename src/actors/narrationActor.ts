@@ -44,8 +44,8 @@ export const OLLAMA_BASE_URL = getEnvVar('VITE_OLLAMA_BASE_URL', 'http://localho
 /** Model to use for narration */
 export const NARRATION_MODEL = 'phi3:mini';
 
-/** Timeout for LLM requests in ms (2s to allow for slower local models) */
-export const NARRATION_TIMEOUT_MS = 2000;
+/** Timeout for LLM requests in ms (5s to allow for slower local models) */
+export const NARRATION_TIMEOUT_MS = 5000;
 
 /** Enable/disable LLM narration (falls back to response bank if disabled) */
 export const NARRATION_ENABLED = getEnvVar('VITE_NARRATION_ENABLED', 'false') === 'true';
