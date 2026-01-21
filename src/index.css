@@ -1,0 +1,465 @@
+/* ============================================================================
+   ENGINEERING DOCUMENTATION AESTHETIC
+   Technical specification styling — built by engineers, for engineers
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   CSS Variables — Color System
+   ---------------------------------------------------------------------------- */
+
+:root {
+  /* Background — warm, pale off-white (aged paper) */
+  --bg-primary: #faf8f3;
+  --bg-secondary: #f5f2eb;
+  --bg-tertiary: #f0ede5;
+
+  /* Foreground — deep navy, near-black blue */
+  --fg-primary: #1a2332;
+  --fg-secondary: #2d3a4d;
+  --fg-tertiary: #4a5568;
+
+  /* Accent — same navy for emphasis and active states */
+  --accent-primary: #1a2332;
+  --accent-border: #1a2332;
+
+  /* Structural markers */
+  --border-primary: #1a2332;
+  --border-secondary: #8b9aad;
+  --border-tertiary: #c4ced8;
+
+  /* Status colors (flat, no transparency) */
+  --status-pending: #e8eef5;
+  --status-active: #1a2332;
+  --status-resolved: #e8f0e8;
+  --status-error: #f5e8e8;
+
+  /* Typography */
+  --font-mono: 'SF Mono', 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', 'Liberation Mono', monospace;
+  --font-mono-alt: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', var(--font-mono);
+
+  /* Spacing — predictable, technical */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-xxl: 32px;
+
+  /* Typography scale */
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-base: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 18px;
+  --font-size-xl: 24px;
+  --font-size-xxl: 32px;
+
+  /* Line heights — tight, technical */
+  --line-height-tight: 1.2;
+  --line-height-base: 1.4;
+  --line-height-relaxed: 1.6;
+}
+
+/* ----------------------------------------------------------------------------
+   Reset & Base
+   ---------------------------------------------------------------------------- */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 14px;
+}
+
+body {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  color: var(--fg-primary);
+  background-color: var(--bg-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  padding: var(--spacing-xl);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: inherit;
+}
+
+/* ----------------------------------------------------------------------------
+   Root Container
+   ---------------------------------------------------------------------------- */
+
+#root {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* ----------------------------------------------------------------------------
+   Typography Hierarchy
+   ---------------------------------------------------------------------------- */
+
+h1 {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxl);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+  color: var(--fg-primary);
+  margin-bottom: var(--spacing-lg);
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+  color: var(--fg-primary);
+  margin-top: 0;
+  margin-bottom: var(--spacing-md);
+  border-bottom: 2px solid var(--border-primary);
+  padding-bottom: var(--spacing-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+h3 {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+  color: var(--fg-secondary);
+  margin-top: 0;
+  margin-bottom: var(--spacing-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+p {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  color: var(--fg-secondary);
+  margin-bottom: var(--spacing-md);
+}
+
+strong {
+  font-weight: 600;
+  color: var(--fg-primary);
+}
+
+/* ----------------------------------------------------------------------------
+   Diagonal Hatch Patterns
+   Used for: processing, transformation, compression/encoding states
+   ---------------------------------------------------------------------------- */
+
+.hatch-diagonal {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 8px,
+    var(--border-tertiary) 8px,
+    var(--border-tertiary) 16px
+  );
+}
+
+.hatch-diagonal-dense {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 4px,
+    var(--border-tertiary) 4px,
+    var(--border-tertiary) 8px
+  );
+}
+
+/* ----------------------------------------------------------------------------
+   Application Layout
+   ---------------------------------------------------------------------------- */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
+  background: #7077c5;
+}
+
+/* ----------------------------------------------------------------------------
+   Panel Components
+   ---------------------------------------------------------------------------- */
+
+.panel {
+  background: var(--bg-secondary);
+  border: 2px solid var(--border-primary);
+  padding: var(--spacing-lg);
+}
+
+.panel h2 {
+  margin-top: 0;
+  margin-bottom: var(--spacing-md);
+  font-size: var(--font-size-lg);
+  color: var(--fg-primary);
+  border-bottom: 2px solid var(--border-primary);
+  padding-bottom: var(--spacing-sm);
+}
+
+/* ----------------------------------------------------------------------------
+   Current State Display
+   ---------------------------------------------------------------------------- */
+
+.current-state {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+  color: var(--accent-primary);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ----------------------------------------------------------------------------
+   Context JSON Display
+   ---------------------------------------------------------------------------- */
+
+.context-json {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  padding: var(--spacing-md);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+  white-space: pre-wrap;
+  overflow-x: auto;
+  color: var(--fg-primary);
+}
+
+/* ----------------------------------------------------------------------------
+   Button Groups & Controls
+   ---------------------------------------------------------------------------- */
+
+.button-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
+}
+
+button {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 2px solid var(--border-primary);
+  background: var(--bg-primary);
+  color: var(--accent-primary);
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: var(--line-height-tight);
+}
+
+button:hover:not(:disabled) {
+  background: var(--accent-primary);
+  color: var(--bg-primary);
+}
+
+button:active:not(:disabled) {
+  background: var(--fg-secondary);
+  border-color: var(--fg-secondary);
+}
+
+button:disabled {
+  border-color: var(--border-tertiary);
+  color: var(--border-tertiary);
+  cursor: not-allowed;
+  background: var(--bg-tertiary);
+}
+
+button.global {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+button.global:hover:not(:disabled) {
+  background: var(--accent-primary);
+  color: var(--bg-primary);
+}
+
+/* ----------------------------------------------------------------------------
+   Playback Information
+   ---------------------------------------------------------------------------- */
+
+.playback-info {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  color: var(--fg-primary);
+}
+
+.playback-info strong {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------------------------
+   Log Components
+   ---------------------------------------------------------------------------- */
+
+.logs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.log {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  padding: var(--spacing-md);
+  max-height: 300px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-base);
+  color: var(--fg-primary);
+}
+
+.log-entry {
+  padding: var(--spacing-xs) 0;
+  border-bottom: 1px solid var(--border-tertiary);
+}
+
+.log-entry:last-child {
+  border-bottom: none;
+}
+
+.log-timestamp {
+  color: var(--fg-tertiary);
+  margin-right: var(--spacing-sm);
+  font-weight: 400;
+}
+
+.log-event {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.log-transition {
+  color: var(--fg-primary);
+  font-weight: 600;
+}
+
+.log-service {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.log-error {
+  color: var(--fg-primary);
+  font-weight: 600;
+  background: var(--status-error);
+  padding: 0 var(--spacing-xs);
+}
+
+/* ----------------------------------------------------------------------------
+   Explanations & Metadata
+   ---------------------------------------------------------------------------- */
+
+.explanation {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-base);
+  color: var(--fg-tertiary);
+  margin-top: var(--spacing-sm);
+  font-style: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* ----------------------------------------------------------------------------
+   Service Status Indicators
+   ---------------------------------------------------------------------------- */
+
+.service-status {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+  padding: var(--spacing-sm);
+  border: 1px solid var(--border-secondary);
+  margin-top: var(--spacing-sm);
+  color: var(--fg-primary);
+}
+
+.service-status strong {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.service-status.pending {
+  background: var(--status-pending);
+  border-color: var(--border-secondary);
+}
+
+.service-status.active {
+  background: var(--status-active);
+  color: var(--bg-primary);
+  border-color: var(--status-active);
+}
+
+.service-status.active strong {
+  color: var(--bg-primary);
+}
+
+.service-status.resolved {
+  background: var(--status-resolved);
+  border-color: var(--border-secondary);
+}
+
+.service-status.error {
+  background: var(--status-error);
+  border-color: var(--border-secondary);
+}
+
+/* ----------------------------------------------------------------------------
+   Processing States (with hatch patterns)
+   ---------------------------------------------------------------------------- */
+
+.processing,
+.transforming,
+.compressing {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+}
+
+.processing {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--bg-tertiary),
+    var(--bg-tertiary) 8px,
+    var(--border-tertiary) 8px,
+    var(--border-tertiary) 16px
+  );
+}
+
+.transforming {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--bg-tertiary),
+    var(--bg-tertiary) 6px,
+    var(--border-tertiary) 6px,
+    var(--border-tertiary) 12px
+  );
+}
+
+.compressing {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--bg-tertiary),
+    var(--bg-tertiary) 4px,
+    var(--border-tertiary) 4px,
+    var(--border-tertiary) 8px
+  );
+}

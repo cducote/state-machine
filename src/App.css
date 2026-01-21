@@ -1,0 +1,510 @@
+/* AnimalAI Voice-Flow Demo Styles */
+
+* {
+  box-sizing: border-box;
+}
+
+.app {
+  min-height: 100vh;
+  padding: 1rem;
+  background: #0a0a0a;
+  color: #e0e0e0;
+  font-family: 'SF Mono', 'Consolas', monospace;
+}
+
+/* Header */
+.app-header {
+  text-align: center;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #333;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #4ade80;
+}
+
+.app-header .subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  color: #666;
+}
+
+/* Main Grid Layout */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1rem;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+@media (max-width: 1200px) {
+  .main-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .right-column {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 800px) {
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
+  .right-column {
+    grid-column: span 1;
+  }
+}
+
+/* Columns */
+.left-column,
+.middle-column,
+.right-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Panel Base */
+.panel {
+  background: #111;
+  border: 1px solid #333;
+  border-radius: 4px;
+  padding: 1rem;
+}
+
+.panel h2 {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid #222;
+  padding-bottom: 0.5rem;
+}
+
+.panel h3 {
+  margin: 0.75rem 0 0.5rem;
+  font-size: 0.75rem;
+  color: #666;
+}
+
+.panel-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.7rem;
+  color: #555;
+  font-style: italic;
+}
+
+/* Voice Console */
+.voice-console {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.button-group {
+  margin-bottom: 0.5rem;
+}
+
+.button-group:first-of-type h3 {
+  margin-top: 0;
+}
+
+/* Voice Buttons */
+.voice-btn {
+  display: inline-block;
+  margin: 0.25rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.75rem;
+  font-family: inherit;
+  border: 1px solid #444;
+  border-radius: 3px;
+  background: #1a1a1a;
+  color: #ccc;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.voice-btn:hover {
+  background: #252525;
+  border-color: #555;
+}
+
+.voice-btn:active {
+  transform: scale(0.98);
+}
+
+/* Button categories */
+.voice-btn.wake {
+  border-color: #4ade80;
+  color: #4ade80;
+}
+.voice-btn.wake:hover {
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.voice-btn.session {
+  border-color: #60a5fa;
+  color: #60a5fa;
+}
+.voice-btn.session:hover {
+  background: rgba(96, 165, 250, 0.1);
+}
+
+.voice-btn.request {
+  border-color: #fbbf24;
+  color: #fbbf24;
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.voice-btn.request:hover {
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.selection-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+}
+
+.voice-btn.selection {
+  border-color: #c084fc;
+  color: #c084fc;
+  width: 100%;
+}
+.voice-btn.selection:hover {
+  background: rgba(192, 132, 252, 0.1);
+}
+
+.voice-btn.unclear {
+  border-color: #f87171;
+  color: #f87171;
+}
+.voice-btn.unclear:hover {
+  background: rgba(248, 113, 113, 0.1);
+}
+
+.voice-btn.control {
+  border-color: #f97316;
+  color: #f97316;
+  font-weight: bold;
+}
+.voice-btn.control:hover {
+  background: rgba(249, 115, 22, 0.1);
+}
+
+/* Fallback Group */
+.fallback-group {
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px dashed #f87171;
+  border-radius: 4px;
+  padding: 0.75rem;
+  margin-top: 1rem;
+}
+
+.fallback-group h3 {
+  color: #f87171;
+  margin-top: 0;
+}
+
+.fallback-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.voice-btn.fallback {
+  flex: 1;
+  border-color: #f87171;
+  color: #fff;
+  background: rgba(248, 113, 113, 0.2);
+}
+.voice-btn.fallback:hover {
+  background: rgba(248, 113, 113, 0.3);
+}
+
+/* Animal Says Panel */
+.animal-says {
+  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  border-color: #4ade80;
+}
+
+.animal-says h2 {
+  color: #4ade80;
+}
+
+.animal-speech {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.speech-bubble {
+  font-size: 1.1rem;
+  color: #fff;
+  padding: 0.75rem 1rem;
+  background: #252525;
+  border-radius: 8px;
+  border-left: 3px solid #4ade80;
+  margin: 0;
+}
+
+.speech-empty {
+  color: #444;
+  font-style: italic;
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+/* State Panel */
+.state-panel .state-display {
+  background: #000;
+  padding: 0.75rem;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.state-name {
+  font-size: 1rem;
+  color: #4ade80;
+  font-weight: bold;
+}
+
+.state-description {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  color: #666;
+}
+
+/* Playback Panel */
+.playback-info {
+  padding: 0.5rem;
+  border-radius: 4px;
+}
+
+.playback-info.auditioning {
+  background: rgba(192, 132, 252, 0.1);
+  border: 1px solid rgba(192, 132, 252, 0.3);
+}
+
+.playback-info.jamming {
+  background: rgba(74, 222, 128, 0.1);
+  border: 1px solid rgba(74, 222, 128, 0.3);
+}
+
+.playback-info.idle {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #222;
+}
+
+.playback-status {
+  font-size: 0.9rem;
+  font-weight: bold;
+  margin-bottom: 0.5rem;
+}
+
+.playback-info.auditioning .playback-status {
+  color: #c084fc;
+}
+
+.playback-info.jamming .playback-status {
+  color: #4ade80;
+}
+
+.playback-info.idle .playback-status {
+  color: #666;
+}
+
+.playback-groove,
+.playback-index,
+.playback-bars,
+.playback-loop {
+  font-size: 0.75rem;
+  margin: 0.25rem 0;
+}
+
+.progress-bar {
+  height: 6px;
+  background: #222;
+  border-radius: 3px;
+  margin-top: 0.5rem;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #c084fc;
+  transition: width 0.1s;
+}
+
+/* Candidates Panel */
+.candidates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.candidate {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.candidate.active {
+  border-color: #c084fc;
+  background: rgba(192, 132, 252, 0.1);
+}
+
+.candidate.selected {
+  border-color: #4ade80;
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.candidate-id {
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: #666;
+  width: 30px;
+  text-align: center;
+}
+
+.candidate.active .candidate-id {
+  color: #c084fc;
+}
+
+.candidate.selected .candidate-id {
+  color: #4ade80;
+}
+
+.candidate-info {
+  flex: 1;
+}
+
+.candidate-title {
+  font-size: 0.8rem;
+  font-weight: bold;
+  color: #ccc;
+}
+
+.candidate-desc {
+  font-size: 0.7rem;
+  color: #666;
+  margin-top: 0.2rem;
+}
+
+/* Voice Log */
+.voice-log {
+  max-height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+.voice-log h2 {
+  flex-shrink: 0;
+}
+
+.log-entries {
+  flex: 1;
+  overflow-y: auto;
+  font-size: 0.7rem;
+  background: #000;
+  border-radius: 4px;
+  padding: 0.5rem;
+}
+
+.log-entry {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+  border-bottom: 1px solid #111;
+}
+
+.log-time {
+  color: #444;
+  font-family: monospace;
+  flex-shrink: 0;
+}
+
+.log-message {
+  word-break: break-word;
+}
+
+/* Log types */
+.log-utterance .log-message {
+  color: #60a5fa;
+}
+
+.log-intent .log-message {
+  color: #c084fc;
+}
+
+.log-event .log-message {
+  color: #4ade80;
+}
+
+.log-blocked .log-message {
+  color: #f87171;
+}
+
+.log-animal .log-message {
+  color: #fbbf24;
+  font-style: italic;
+}
+
+.log-system .log-message {
+  color: #666;
+}
+
+/* Context Panel */
+.context-panel {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.context-json {
+  background: #000;
+  border-radius: 4px;
+  padding: 0.75rem;
+  font-size: 0.7rem;
+  overflow-x: auto;
+  margin: 0;
+  color: #888;
+}
+
+.context-error {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid #f87171;
+  border-radius: 4px;
+  color: #f87171;
+  font-size: 0.75rem;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #111;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #444;
+}

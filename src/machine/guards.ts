@@ -1,0 +1,81 @@
+/**
+ * Guard Functions for AnimalAI State Machine
+ * 
+ * Guards are pure functions that return boolean values.
+ * They determine whether transitions should be taken.
+ * 
+ * All guards receive { context, event } and return true/false.
+ */
+
+import type { AnimalContext } from './types';
+
+// ============================================================================
+// CANDIDATE GUARDS
+// ============================================================================
+
+/**
+ * Check if candidates exist and are non-empty
+ */
+export function hasCandidates({ context }: { context: AnimalContext }): boolean {
+  return context.candidates !== null && context.candidates.length > 0;
+}
+
+// ============================================================================
+// AUDITION GUARDS
+// ============================================================================
+
+/**
+ * Check if we should move to next groove (barsRemaining === 0 and not at last groove)
+ */
+export function shouldNextGroove({ context }: { context: AnimalContext }): boolean {
+  return context.barsRemaining === 0 && context.auditionIndex < 2;
+}
+
+/**
+ * Check if audition is complete (all 3 grooves played)
+ */
+export function auditionComplete({ context }: { context: AnimalContext }): boolean {
+  return context.barsRemaining === 0 && context.auditionIndex === 2;
+}
+
+// ============================================================================
+// FALLBACK GUARDS
+// ============================================================================
+
+/**
+ * Check if we should enable UI fallback (after 2 failed attempts)
+ */
+export function shouldEnableFallback({ context }: { context: AnimalContext }): boolean {
+  return context.unsureCount >= 2;
+}
+
+/**
+ * Check if fallback is not yet enabled (for incrementing unsure count)
+ */
+export function fallbackNotEnabled({ context }: { context: AnimalContext }): boolean {
+  return context.unsureCount < 2;
+}
+
+// ============================================================================
+// LOOP GUARDS
+// ============================================================================
+
+/**
+ * Check if max loop bars reached (safety limit)
+ */
+export function maxLoopReached({ context }: { context: AnimalContext }): boolean {
+  return context.loopBarsPlayed >= 200;
+}
+
+// ============================================================================
+// EXPORT ALL GUARDS AS OBJECT
+// ============================================================================
+
+export const guards = {
+  hasCandidates,
+  shouldNextGroove,
+  auditionComplete,
+  shouldEnableFallback,
+  fallbackNotEnabled,
+  maxLoopReached,
+};
