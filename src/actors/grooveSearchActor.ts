@@ -11,7 +11,7 @@ import { fromPromise } from 'xstate';
 import type { Candidate } from '../machine/types';
 import { delay } from '../util/time';
 import { searchGrooves, findNearestBpm, getTotalGrooves } from '../database/grooveQuery';
-import { parseVoiceCommand, formatFilter } from '../database/grooveParser';
+import { parseVoiceCommand, formatFilter, applyDefaults } from '../database/grooveParser';
 import type { GrooveRecord, SearchLogData, SearchCandidate } from '../database/types';
 
 // ============================================================================
@@ -117,7 +117,10 @@ export const grooveSearchActor = fromPromise(async ({ input }: { input: SearchIn
   await delay(SEARCH_DELAY_MS);
 
   // Parse the voice command into filter criteria
-  const filter = parseVoiceCommand(prompt);
+  let filter = parseVoiceCommand(prompt);
+
+  // Apply defaults (partType: 'verse', genre: 'Pop/Rock/Country')
+  filter = applyDefaults(filter);
 
   // If tempoBpm was provided separately, use it
   if (tempoBpm && !filter.bpm) {
