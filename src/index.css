@@ -79,7 +79,7 @@ body {
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
   color: var(--fg-primary);
-  background-color: var(--bg-primary);
+  background-color: #627ead;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   padding: var(--spacing-xl);
@@ -185,7 +185,6 @@ strong {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xl);
-  background: #eef0cd;
 }
 
 /* ----------------------------------------------------------------------------
