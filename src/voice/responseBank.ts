@@ -64,14 +64,13 @@ export const auditionIntroLines: string[] = [
 // ============================================================================
 
 export const unsureLines: string[] = [
-  "Sorry dude, I couldn't understand you",
-  "Which one did you like? I can't hear you good brother",
-  "Say again? A, B, or C?",
-  "Didn't catch that, which groove?",
-  "One more time? Which one do you want?",
-  "Hmm, not sure which one you meant",
-  "Which one was that?",
+  "Which one did you like?",
   "A, B, or C?",
+  "Which groove caught your ear?",
+  "What do you think? Pick A, B, or C",
+  "Which one was your favorite?",
+  "Let me know which one",
+  "Which one should we go with?",
 ];
 
 // ============================================================================
@@ -142,6 +141,102 @@ export const candidateCalloutLines: string[] = [
 ];
 
 // ============================================================================
+// AUDITION COMPLETE RESPONSES (after playing all 3 grooves)
+// ============================================================================
+
+export const auditionCompleteLines: string[] = [
+  "Which one did you prefer?",
+  "What do you think? A, B, or C?",
+  "Pick your favorite",
+  "Which one should we go with?",
+  "Want me to play them again?",
+  "Let me know which one, or I can replay them",
+];
+
+// ============================================================================
+// FEEDBACK RESPONSES (asking for feedback after selection)
+// ============================================================================
+
+export const feedbackLines: string[] = [
+  "What do you think? Should we change it?",
+  "How's that feel? Need any adjustments?",
+  "What do you think? Want to tweak anything?",
+  "Feeling it? Or should we try something different?",
+  "Sound good? Let me know if you want to change it up",
+];
+
+// ============================================================================
+// CLARIFICATION RESPONSES (missing required info)
+// ============================================================================
+
+export const clarifyBpmLines: string[] = [
+  "What tempo are we going for?",
+  "What BPM do you want?",
+  "How fast? Give me a tempo",
+  "What speed? Like 100, 120?",
+];
+
+export const clarifyPowerHandLines: string[] = [
+  "What's the power hand? Hi-hats, ride?",
+  "Hi-hats or ride cymbal?",
+  "What should I keep the groove on? Hats, ride?",
+  "What cymbal pattern? Hi-hats, ride, or something else?",
+];
+
+export const clarifyBothLines: string[] = [
+  "What tempo and what's the power hand? Like 120 BPM on the hi-hats?",
+  "Give me a tempo and cymbal. Like 100 BPM, ride cymbal?",
+  "What BPM and what cymbal? Like 120 on the hats?",
+];
+
+// ============================================================================
+// REPLAY RESPONSES
+// ============================================================================
+
+export const replayAllLines: string[] = [
+  "Playing all three again",
+  "Here they are again",
+  "One more time, all three",
+  "Replaying them for you",
+];
+
+export const replayOneLines: string[] = [
+  "Playing that one again",
+  "Here it is again",
+  "One more time",
+  "Replaying it",
+];
+
+// ============================================================================
+// TEMPO CHANGE RESPONSES
+// ============================================================================
+
+export const tempoUpLines: string[] = [
+  "Speeding it up!",
+  "Going faster",
+  "Picking up the tempo",
+  "Alright, faster tempo",
+];
+
+export const tempoDownLines: string[] = [
+  "Slowing it down",
+  "Taking it down a notch",
+  "Dropping the tempo",
+  "Going slower",
+];
+
+// ============================================================================
+// MORE OPTIONS RESPONSES
+// ============================================================================
+
+export const moreOptionsLines: string[] = [
+  "Let me find some more like that",
+  "Got it, pulling up more options",
+  "Finding similar grooves",
+  "More where that came from, coming up",
+];
+
+// ============================================================================
 // RESPONSE BANK MAP
 // ============================================================================
 
@@ -155,6 +250,16 @@ export const responseBanks: Record<NarrationKind, string[]> = {
   bargeIn: bargeInLines,
   sessionEnd: sessionEndLines,
   candidateCallout: candidateCalloutLines,
+  auditionComplete: auditionCompleteLines,
+  feedback: feedbackLines,
+  clarifyBpm: clarifyBpmLines,
+  clarifyPowerHand: clarifyPowerHandLines,
+  clarifyBoth: clarifyBothLines,
+  replayAll: replayAllLines,
+  replayOne: replayOneLines,
+  tempoUp: tempoUpLines,
+  tempoDown: tempoDownLines,
+  moreOptions: moreOptionsLines,
 };
 
 // ============================================================================

@@ -24,6 +24,16 @@ import {
   jammingLines,
   bargeInLines,
   sessionEndLines,
+  auditionCompleteLines,
+  feedbackLines,
+  clarifyBpmLines,
+  clarifyPowerHandLines,
+  clarifyBothLines,
+  replayAllLines,
+  replayOneLines,
+  tempoUpLines,
+  tempoDownLines,
+  moreOptionsLines,
 } from '../voice/responseBank';
 
 // ============================================================================
@@ -68,6 +78,16 @@ const FALLBACK_BANKS: Record<NarrationKind, string[]> = {
     'Check these out',
     'Three grooves coming up',
   ],
+  auditionComplete: auditionCompleteLines,
+  feedback: feedbackLines,
+  clarifyBpm: clarifyBpmLines,
+  clarifyPowerHand: clarifyPowerHandLines,
+  clarifyBoth: clarifyBothLines,
+  replayAll: replayAllLines,
+  replayOne: replayOneLines,
+  tempoUp: tempoUpLines,
+  tempoDown: tempoDownLines,
+  moreOptions: moreOptionsLines,
 };
 
 // ============================================================================

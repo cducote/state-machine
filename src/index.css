@@ -463,3 +463,7 @@ button.global:hover:not(:disabled) {
     var(--border-tertiary) 8px
   );
 }
+
+svg.animal {
+  width: 52px;
+}

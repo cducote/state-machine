@@ -2,6 +2,7 @@
  * Voice Console - Simulated voice command buttons
  */
 
+import { useState } from 'react';
 import type { GrooveId } from '../../machine/types';
 
 // ============================================================================
@@ -11,7 +12,7 @@ import type { GrooveId } from '../../machine/types';
 export interface VoiceButton {
   label: string;
   utterance: string;
-  category: 'wake' | 'session' | 'request' | 'selection' | 'control' | 'unclear';
+  category: 'wake' | 'session' | 'request' | 'selection' | 'feedback' | 'replay' | 'control' | 'unclear';
 }
 
 export const voiceButtons: VoiceButton[] = [
@@ -24,8 +25,10 @@ export const voiceButtons: VoiceButton[] = [
   { label: '"new sesh"', utterance: 'new sesh', category: 'session' },
   { label: '"end session"', utterance: 'end session', category: 'session' },
   
-  // Request
-  { label: '"play a chill rock beat at 112 BPM, keep it on the ride cymbal"', utterance: 'play a chill rock beat at 112 BPM, keep it on the ride cymbal', category: 'request' },
+  // Request - Test prompts
+  { label: '"verse at 120 BPM, hi-hat"', utterance: 'play a verse at 120 BPM, power hand hi-hat', category: 'request' },
+  { label: '"funk chorus 100 BPM, ride"', utterance: 'give me a funk chorus at 100 BPM with ride', category: 'request' },
+  { label: '"jazz fill ~140 BPM"', utterance: 'jazz fill around 140 BPM', category: 'request' },
   
   // Selection - Letters
   { label: '"A"', utterance: 'A', category: 'selection' },
@@ -42,10 +45,24 @@ export const voiceButtons: VoiceButton[] = [
   { label: '"second"', utterance: 'second', category: 'selection' },
   { label: '"third"', utterance: 'third', category: 'selection' },
   
+  // Feedback (during feedback/jamming state)
+  { label: '"speed up"', utterance: 'speed up', category: 'feedback' },
+  { label: '"slow down"', utterance: 'slow down', category: 'feedback' },
+  { label: '"up the BPM"', utterance: 'up the bpm', category: 'feedback' },
+  { label: '"lower the BPM"', utterance: 'lower the bpm', category: 'feedback' },
+  { label: '"more options"', utterance: 'more options', category: 'feedback' },
+  { label: '"play more like this"', utterance: 'play more like this', category: 'feedback' },
+
+  // Replay (during unsure selection)
+  { label: '"play them again"', utterance: 'play them again', category: 'replay' },
+  { label: '"play A again"', utterance: 'play a again', category: 'replay' },
+  { label: '"play B again"', utterance: 'play b again', category: 'replay' },
+  { label: '"play C again"', utterance: 'play c again', category: 'replay' },
+
   // Control
   { label: 'BARGE_IN', utterance: '__BARGE_IN__', category: 'control' },
   { label: 'STOP', utterance: '__STOP__', category: 'control' },
-  
+
   // Unclear
   { label: '"gibberish / unclear"', utterance: 'gibberish', category: 'unclear' },
 ];
@@ -61,8 +78,22 @@ interface VoiceConsoleProps {
 }
 
 export function VoiceConsole({ onVoiceButton, onFallbackSelect, showFallback }: VoiceConsoleProps) {
-  const buttonsByCategory = (category: VoiceButton['category']) => 
+  const [customRequest, setCustomRequest] = useState('');
+
+  const buttonsByCategory = (category: VoiceButton['category']) =>
     voiceButtons.filter(b => b.category === category);
+
+  const handleCustomSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (customRequest.trim()) {
+      onVoiceButton({
+        label: `"${customRequest}"`,
+        utterance: customRequest.trim(),
+        category: 'request',
+      });
+      setCustomRequest('');
+    }
+  };
   
   return (
     <section className="panel voice-console">
@@ -94,6 +125,18 @@ export function VoiceConsole({ onVoiceButton, onFallbackSelect, showFallback }: 
             {b.label}
           </button>
         ))}
+        <form className="custom-request-form" onSubmit={handleCustomSubmit}>
+          <input
+            type="text"
+            value={customRequest}
+            onChange={(e) => setCustomRequest(e.target.value)}
+            placeholder="Type custom request..."
+            className="custom-request-input"
+          />
+          <button type="submit" className="voice-btn request custom-request-btn">
+            Send
+          </button>
+        </form>
       </div>
       
       <div className="button-group">
@@ -108,6 +151,28 @@ export function VoiceConsole({ onVoiceButton, onFallbackSelect, showFallback }: 
       </div>
       
       <div className="button-group">
+        <h3>Feedback (during jamming/feedback)</h3>
+        <div className="feedback-grid">
+          {buttonsByCategory('feedback').map(b => (
+            <button key={b.utterance} onClick={() => onVoiceButton(b)} className="voice-btn feedback">
+              {b.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="button-group">
+        <h3>Replay (during selection)</h3>
+        <div className="replay-grid">
+          {buttonsByCategory('replay').map(b => (
+            <button key={b.utterance} onClick={() => onVoiceButton(b)} className="voice-btn replay">
+              {b.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="button-group">
         <h3>Simulate Unclear Speech</h3>
         {buttonsByCategory('unclear').map(b => (
           <button key={b.utterance} onClick={() => onVoiceButton(b)} className="voice-btn unclear">
@@ -115,7 +180,7 @@ export function VoiceConsole({ onVoiceButton, onFallbackSelect, showFallback }: 
           </button>
         ))}
       </div>
-      
+
       <div className="button-group">
         <h3>Global Controls</h3>
         {buttonsByCategory('control').map(b => (

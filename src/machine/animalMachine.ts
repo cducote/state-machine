@@ -220,6 +220,150 @@ export const animalMachine = setup({
             },
           } as any,
         },
+
+        // Clarify BPM
+        clarifyBpm: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'clarifyBpm' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.clarifying',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.clarifying',
+              actions: ['setClarifyBpmLine'],
+            },
+          } as any,
+        },
+
+        // Clarify power hand
+        clarifyPowerHand: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'clarifyPowerHand' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.clarifying',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.clarifying',
+              actions: ['setClarifyPowerHandLine'],
+            },
+          } as any,
+        },
+
+        // Clarify both BPM and power hand
+        clarifyBoth: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'clarifyBoth' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.clarifying',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.clarifying',
+              actions: ['setClarifyBothLine'],
+            },
+          } as any,
+        },
+
+        // Audition complete prompt
+        auditionComplete: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'auditionComplete' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.unsureSelection',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.unsureSelection',
+              actions: ['setAuditionCompleteLine'],
+            },
+          } as any,
+        },
+
+        // Feedback prompt (after selection)
+        feedback: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'feedback' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.feedback',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.feedback',
+              actions: ['setFeedbackLine'],
+            },
+          } as any,
+        },
+
+        // Tempo up confirmation
+        tempoUp: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'tempoUp' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.jamming',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.jamming',
+              actions: ['setTempoUpLine'],
+            },
+          } as any,
+        },
+
+        // Tempo down confirmation
+        tempoDown: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'tempoDown' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.jamming',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.jamming',
+              actions: ['setTempoDownLine'],
+            },
+          } as any,
+        },
+
+        // More options confirmation
+        moreOptions: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'moreOptions' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.lookingUpGrooves',
+              actions: ['setNarrationLine', 'excludeCurrentCandidates'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.lookingUpGrooves',
+              actions: ['setMoreOptionsLine', 'excludeCurrentCandidates'],
+            },
+          } as any,
+        },
       },
     },
     
@@ -280,6 +424,52 @@ export const animalMachine = setup({
               target: 'lookingUpGrooves',
               actions: ['storeRequestPrompt'],
             },
+            // When BPM or power hand is missing, go to clarification
+            NEEDS_CLARIFICATION: [
+              {
+                guard: 'missingBoth',
+                target: '#animalVoiceFlow.speaking.clarifyBoth',
+                actions: ['storePendingFilter'],
+              },
+              {
+                guard: 'missingBpm',
+                target: '#animalVoiceFlow.speaking.clarifyBpm',
+                actions: ['storePendingFilter'],
+              },
+              {
+                guard: 'missingPowerHand',
+                target: '#animalVoiceFlow.speaking.clarifyPowerHand',
+                actions: ['storePendingFilter'],
+              },
+            ],
+          },
+        },
+
+        // ----------------------------------------------------------------------
+        // CLARIFYING - Waiting for missing BPM or power hand
+        // ----------------------------------------------------------------------
+        clarifying: {
+          description: 'Waiting for user to provide missing BPM or power hand.',
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          on: {
+            CLARIFY_ANSWER: [
+              {
+                guard: 'filterNowComplete',
+                target: 'lookingUpGrooves',
+                actions: ['mergeClarifyAnswer', 'applyFilterDefaults'],
+              },
+              {
+                guard: 'stillMissingBpm',
+                target: '#animalVoiceFlow.speaking.clarifyBpm',
+                actions: ['mergeClarifyAnswer'],
+              },
+              {
+                guard: 'stillMissingPowerHand',
+                target: '#animalVoiceFlow.speaking.clarifyPowerHand',
+                actions: ['mergeClarifyAnswer'],
+              },
+            ],
           },
         },
         
@@ -363,7 +553,7 @@ export const animalMachine = setup({
             },
             {
               guard: 'auditionComplete',
-              target: '#animalVoiceFlow.speaking.unsure',
+              target: '#animalVoiceFlow.speaking.auditionComplete',
               description: 'Audition finished without selection, prompt for choice',
             },
           ],
@@ -379,12 +569,63 @@ export const animalMachine = setup({
           on: {
             SELECT_GROOVE: {
               target: '#animalVoiceFlow.speaking.jamming',
-              actions: ['selectGroove'],
+              actions: ['selectGroove', 'setSessionTempoFromGroove'],
             },
             FALLBACK_SELECT: {
               target: '#animalVoiceFlow.speaking.jamming',
-              actions: ['selectGroove'],
+              actions: ['selectGroove', 'setSessionTempoFromGroove'],
             },
+            // New request/modification - re-search with new criteria
+            SUBMIT_REQUEST: {
+              target: 'lookingUpGrooves',
+              actions: ['storeRequestPrompt', 'clearExcludedGrooves'],
+            },
+            // Replay all grooves
+            REPLAY_ALL: {
+              target: 'announceAudition',
+              actions: ['setReplayAllLine'],
+            },
+            // Replay specific groove
+            REPLAY_ONE: {
+              target: 'replayingOne',
+              actions: ['setReplayGroove'],
+            },
+            // Get more options (excludes current candidates)
+            // Use preloaded results if available, otherwise do fresh search
+            MORE_OPTIONS: [
+              {
+                guard: 'hasPreloadedMoreOptions',
+                target: 'announceAudition',
+                actions: ['usePreloadedMoreOptions'],
+              },
+              {
+                target: '#animalVoiceFlow.speaking.moreOptions',
+              },
+            ],
+            // Adjust BPM and re-search
+            // Use preloaded results if available, otherwise do fresh search
+            BPM_UP: [
+              {
+                guard: 'hasPreloadedBpmUp',
+                target: 'announceAudition',
+                actions: ['usePreloadedBpmUp'],
+              },
+              {
+                target: 'lookingUpGrooves',
+                actions: ['increaseSearchBpm', 'excludeCurrentCandidates'],
+              },
+            ],
+            BPM_DOWN: [
+              {
+                guard: 'hasPreloadedBpmDown',
+                target: 'announceAudition',
+                actions: ['usePreloadedBpmDown'],
+              },
+              {
+                target: 'lookingUpGrooves',
+                actions: ['decreaseSearchBpm', 'excludeCurrentCandidates'],
+              },
+            ],
             // Another unclear utterance
             UNCLEAR_UTTERANCE: [
               {
@@ -409,6 +650,36 @@ export const animalMachine = setup({
             actions: ['enableFallback'],
           } as any,
         },
+
+        // ----------------------------------------------------------------------
+        // REPLAYING ONE - Replay a specific groove 4 times then go to feedback
+        // ----------------------------------------------------------------------
+        replayingOne: {
+          description: 'Replaying a specific groove before feedback.',
+          entry: ['logEntry', 'initReplayBars'],
+          exit: ['logExit'],
+          invoke: {
+            src: barTimerActor,
+          } as any,
+          on: {
+            TICK_BAR: {
+              target: 'replayingOne',
+              actions: ['decrementBars'],
+            },
+            SELECT_GROOVE: {
+              target: '#animalVoiceFlow.speaking.jamming',
+              actions: ['selectGroove', 'setSessionTempoFromGroove'],
+            },
+            BARGE_IN: {
+              target: '#animalVoiceFlow.speaking.feedback',
+              actions: ['stopPlayback'],
+            },
+          },
+          always: {
+            guard: 'replayComplete',
+            target: '#animalVoiceFlow.speaking.feedback',
+          },
+        },
         
         // ----------------------------------------------------------------------
         // JAMMING - Looping selected groove indefinitely
@@ -426,9 +697,17 @@ export const animalMachine = setup({
               actions: ['incrementLoopBars'],
             },
             BARGE_IN: {
-              target: '#animalVoiceFlow.speaking.bargeIn',
+              target: '#animalVoiceFlow.speaking.feedback',
               actions: ['stopPlayback'],
-              description: 'Pause loop and return to listening',
+              description: 'Pause loop and go to feedback',
+            },
+            TEMPO_UP: {
+              target: '#animalVoiceFlow.speaking.tempoUp',
+              actions: ['increaseSessionTempo'],
+            },
+            TEMPO_DOWN: {
+              target: '#animalVoiceFlow.speaking.tempoDown',
+              actions: ['decreaseSessionTempo'],
             },
           },
           // Auto-stop after 200 bars (safety limit)
@@ -436,6 +715,73 @@ export const animalMachine = setup({
             guard: 'maxLoopReached',
             target: '#animalVoiceFlow.idleArmed',
             actions: ['resetContext'],
+          },
+        },
+
+        // ----------------------------------------------------------------------
+        // FEEDBACK - Collecting feedback after groove selection
+        // ----------------------------------------------------------------------
+        feedback: {
+          description: 'Collecting feedback. User can adjust tempo or request more options.',
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          on: {
+            TEMPO_UP: {
+              target: '#animalVoiceFlow.speaking.tempoUp',
+              actions: ['increaseSessionTempo'],
+            },
+            TEMPO_DOWN: {
+              target: '#animalVoiceFlow.speaking.tempoDown',
+              actions: ['decreaseSessionTempo'],
+            },
+            // Use preloaded results if available, otherwise do fresh search
+            MORE_OPTIONS: [
+              {
+                guard: 'hasPreloadedMoreOptions',
+                target: 'announceAudition',
+                actions: ['usePreloadedMoreOptions'],
+              },
+              {
+                target: '#animalVoiceFlow.speaking.moreOptions',
+              },
+            ],
+            // Adjust BPM and re-search
+            // Use preloaded results if available, otherwise do fresh search
+            BPM_UP: [
+              {
+                guard: 'hasPreloadedBpmUp',
+                target: 'announceAudition',
+                actions: ['usePreloadedBpmUp'],
+              },
+              {
+                target: 'lookingUpGrooves',
+                actions: ['increaseSearchBpm', 'excludeCurrentCandidates'],
+              },
+            ],
+            BPM_DOWN: [
+              {
+                guard: 'hasPreloadedBpmDown',
+                target: 'announceAudition',
+                actions: ['usePreloadedBpmDown'],
+              },
+              {
+                target: 'lookingUpGrooves',
+                actions: ['decreaseSearchBpm', 'excludeCurrentCandidates'],
+              },
+            ],
+            SUBMIT_REQUEST: {
+              target: 'lookingUpGrooves',
+              actions: ['storeRequestPrompt', 'clearExcludedGrooves'],
+            },
+            // Resume jamming if they like it
+            SELECT_GROOVE: {
+              target: '#animalVoiceFlow.speaking.jamming',
+              actions: ['selectGroove'],
+            },
+            // Go back to waiting for a completely new request
+            BARGE_IN: {
+              target: 'waitingForRequest',
+            },
           },
         },
       },

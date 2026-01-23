@@ -21,7 +21,20 @@ import {
   jammingLines,
   bargeInLines,
   sessionEndLines,
+  auditionCompleteLines,
+  feedbackLines,
+  clarifyBpmLines,
+  clarifyPowerHandLines,
+  clarifyBothLines,
+  replayAllLines,
+  tempoUpLines,
+  tempoDownLines,
+  moreOptionsLines,
 } from '../voice/responseBank';
+import { parseVoiceCommand, applyDefaults } from '../database/grooveParser';
+import type { GrooveFilter } from '../database/types';
+import { preloadSearchResults } from '../database/preloadSearches';
+import type { PreloadedSearches } from './types';
 
 // ============================================================================
 // CONTEXT UPDATE HELPERS (Pure)
@@ -68,6 +81,45 @@ export const setSessionEndLine = assign({
   animalLine: () => pickRandom(sessionEndLines),
 });
 
+export const setAuditionCompleteLine = assign({
+  animalLine: () => pickRandom(auditionCompleteLines),
+});
+
+export const setFeedbackLine = assign({
+  animalLine: () => pickRandom(feedbackLines),
+});
+
+export const setClarifyBpmLine = assign({
+  animalLine: () => pickRandom(clarifyBpmLines),
+  clarifyingField: 'bpm' as const,
+});
+
+export const setClarifyPowerHandLine = assign({
+  animalLine: () => pickRandom(clarifyPowerHandLines),
+  clarifyingField: 'powerHand' as const,
+});
+
+export const setClarifyBothLine = assign({
+  animalLine: () => pickRandom(clarifyBothLines),
+  clarifyingField: 'bpm' as const, // Start with BPM
+});
+
+export const setReplayAllLine = assign({
+  animalLine: () => pickRandom(replayAllLines),
+});
+
+export const setTempoUpLine = assign({
+  animalLine: () => pickRandom(tempoUpLines),
+});
+
+export const setTempoDownLine = assign({
+  animalLine: () => pickRandom(tempoDownLines),
+});
+
+export const setMoreOptionsLine = assign({
+  animalLine: () => pickRandom(moreOptionsLines),
+});
+
 export const clearAnimalLine = assign({
   animalLine: '',
 });
@@ -105,6 +157,11 @@ export const initSession = assign({
   loopBarsPlayed: 0,
   error: null,
   narrationPending: false,
+  pendingFilter: null,
+  clarifyingField: null,
+  excludedGrooveIds: [],
+  searchLog: null,
+  preloadedSearches: null,
 });
 
 export const storeUtterance = assign({
@@ -127,8 +184,16 @@ export const storeRequestPrompt = assign({
 
 export const storeCandidates = assign({
   candidates: ({ event }: any) => {
+    // Handle new format: { candidates, searchLog }
+    if ('output' in event && event.output?.candidates) return event.output.candidates;
+    // Handle legacy format
     if ('output' in event && event.output) return event.output;
     if ('candidates' in event) return event.candidates;
+    return null;
+  },
+  searchLog: ({ event }: any) => {
+    // Extract searchLog from actor output
+    if ('output' in event && event.output?.searchLog) return event.output.searchLog;
     return null;
   },
 });
@@ -147,6 +212,15 @@ export const decrementBars = assign({
 export const nextGroove = assign({
   auditionIndex: ({ context }: { context: AnimalContext }) => context.auditionIndex + 1,
   barsRemaining: ({ context }: { context: AnimalContext }) => context.auditionBars,
+  // Preload search results when moving to groove B (index 0 → 1)
+  preloadedSearches: ({ context }: { context: AnimalContext }): PreloadedSearches | null => {
+    // Only preload when transitioning to groove B (auditionIndex will become 1)
+    if (context.auditionIndex === 0 && !context.preloadedSearches) {
+      console.log('[Action] nextGroove: Starting preload during groove B');
+      return preloadSearchResults(context.searchLog?.filter, context.requestPrompt);
+    }
+    return context.preloadedSearches;
+  },
 });
 
 // ============================================================================
@@ -199,6 +273,207 @@ export const stopPlayback = assign({
 export const resetContext = assign(initialContext);
 
 // ============================================================================
+// CLARIFICATION ACTIONS
+// ============================================================================
+
+export const storePendingFilter = assign({
+  pendingFilter: ({ event }: any): GrooveFilter | null => {
+    if (event.type === 'NEEDS_CLARIFICATION' && event.filter) {
+      return event.filter;
+    }
+    return null;
+  },
+  clarifyingField: ({ event }: any): 'bpm' | 'powerHand' | null => {
+    if (event.type === 'NEEDS_CLARIFICATION' && event.missing) {
+      // Return the first missing field
+      return event.missing[0] || null;
+    }
+    return null;
+  },
+});
+
+export const mergeClarifyAnswer = assign({
+  pendingFilter: ({ context, event }: { context: AnimalContext; event: AnimalEvent }): GrooveFilter | null => {
+    if (event.type !== 'CLARIFY_ANSWER' || !context.pendingFilter) {
+      return context.pendingFilter;
+    }
+    // Parse the answer to extract BPM or power hand
+    const parsed = parseVoiceCommand(event.text);
+    return {
+      ...context.pendingFilter,
+      ...(parsed.bpm && { bpm: parsed.bpm }),
+      ...(parsed.powerHand && { powerHand: parsed.powerHand }),
+    };
+  },
+  requestPrompt: ({ context, event }: { context: AnimalContext; event: AnimalEvent }): string | null => {
+    if (event.type !== 'CLARIFY_ANSWER') return context.requestPrompt;
+    // Combine original prompt with clarification
+    return `${context.requestPrompt || ''} ${event.text}`.trim();
+  },
+});
+
+export const applyFilterDefaults = assign({
+  pendingFilter: ({ context }: { context: AnimalContext }): GrooveFilter | null => {
+    if (!context.pendingFilter) return null;
+    return applyDefaults(context.pendingFilter);
+  },
+});
+
+// ============================================================================
+// TEMPO ACTIONS
+// ============================================================================
+
+export const setSessionTempoFromGroove = assign({
+  sessionTempo: ({ context }: { context: AnimalContext }): number => {
+    // Get BPM from selected groove's searchLog
+    if (context.searchLog && context.selectedGroove) {
+      const candidate = context.searchLog.candidates.find(c => c.id === context.selectedGroove);
+      if (candidate) {
+        return candidate.bpm;
+      }
+    }
+    return context.sessionTempo;
+  },
+});
+
+export const increaseSessionTempo = assign({
+  sessionTempo: ({ context }: { context: AnimalContext }): number => {
+    return Math.min(300, context.sessionTempo + 10);
+  },
+});
+
+export const decreaseSessionTempo = assign({
+  sessionTempo: ({ context }: { context: AnimalContext }): number => {
+    return Math.max(40, context.sessionTempo - 10);
+  },
+});
+
+// ============================================================================
+// REPLAY ACTIONS
+// ============================================================================
+
+export const setReplayGroove = assign({
+  selectedGroove: ({ event }: { event: AnimalEvent }): GrooveId | null => {
+    if (event.type === 'REPLAY_ONE') return event.groove;
+    return null;
+  },
+});
+
+export const initReplayBars = assign({
+  barsRemaining: 16, // 4 bars * 4 times = 16 bars for replay
+});
+
+// ============================================================================
+// EXCLUSION ACTIONS (for "more options")
+// ============================================================================
+
+export const excludeCurrentCandidates = assign({
+  excludedGrooveIds: ({ context }: { context: AnimalContext }): number[] => {
+    // Get IDs from current searchLog candidates
+    if (context.searchLog) {
+      // For now, just track that we want to exclude - actual IDs would come from database
+      return [...context.excludedGrooveIds, ...[1, 2, 3]]; // Placeholder
+    }
+    return context.excludedGrooveIds;
+  },
+});
+
+export const clearExcludedGrooves = assign({
+  excludedGrooveIds: [] as number[],
+});
+
+// ============================================================================
+// BPM SEARCH ADJUSTMENT ACTIONS
+// ============================================================================
+
+export const increaseSearchBpm = assign({
+  requestPrompt: ({ context }: { context: AnimalContext }): string => {
+    // Get current BPM from searchLog and increase by 10
+    const currentBpm = context.searchLog?.filter?.bpm || context.sessionTempo || 120;
+    const newBpm = Math.min(220, currentBpm + 10);
+    // Rebuild the request with new BPM
+    const basePrompt = context.requestPrompt || '';
+    // Remove old BPM references and add new one
+    const withoutBpm = basePrompt.replace(/\d{2,3}\s*bpm|\bat\s*\d{2,3}\b|\baround\s*\d{2,3}\b/gi, '').trim();
+    return `${withoutBpm} ${newBpm} BPM`.trim();
+  },
+});
+
+export const decreaseSearchBpm = assign({
+  requestPrompt: ({ context }: { context: AnimalContext }): string => {
+    // Get current BPM from searchLog and decrease by 10
+    const currentBpm = context.searchLog?.filter?.bpm || context.sessionTempo || 120;
+    const newBpm = Math.max(60, currentBpm - 10);
+    // Rebuild the request with new BPM
+    const basePrompt = context.requestPrompt || '';
+    // Remove old BPM references and add new one
+    const withoutBpm = basePrompt.replace(/\d{2,3}\s*bpm|\bat\s*\d{2,3}\b|\baround\s*\d{2,3}\b/gi, '').trim();
+    return `${withoutBpm} ${newBpm} BPM`.trim();
+  },
+});
+
+// ============================================================================
+// PRELOAD USAGE ACTIONS
+// ============================================================================
+
+export const usePreloadedMoreOptions = assign({
+  candidates: ({ context }: { context: AnimalContext }) => {
+    console.log('[Action] usePreloadedMoreOptions: Using preloaded results');
+    return context.preloadedSearches?.moreOptions?.candidates || null;
+  },
+  searchLog: ({ context }: { context: AnimalContext }) => {
+    return context.preloadedSearches?.moreOptions?.searchLog || null;
+  },
+  preloadedSearches: null as PreloadedSearches | null, // Clear after use
+});
+
+export const usePreloadedBpmUp = assign({
+  candidates: ({ context }: { context: AnimalContext }) => {
+    console.log('[Action] usePreloadedBpmUp: Using preloaded results');
+    return context.preloadedSearches?.bpmUp?.candidates || null;
+  },
+  searchLog: ({ context }: { context: AnimalContext }) => {
+    return context.preloadedSearches?.bpmUp?.searchLog || null;
+  },
+  requestPrompt: ({ context }: { context: AnimalContext }): string => {
+    // Update the request prompt to reflect the new BPM
+    const newBpm = context.preloadedSearches?.bpmUp?.searchLog?.filter?.bpm;
+    if (newBpm) {
+      const basePrompt = context.requestPrompt || '';
+      const withoutBpm = basePrompt.replace(/\d{2,3}\s*bpm|\bat\s*\d{2,3}\b|\baround\s*\d{2,3}\b/gi, '').trim();
+      return `${withoutBpm} ${newBpm} BPM`.trim();
+    }
+    return context.requestPrompt || '';
+  },
+  preloadedSearches: null as PreloadedSearches | null, // Clear after use
+});
+
+export const usePreloadedBpmDown = assign({
+  candidates: ({ context }: { context: AnimalContext }) => {
+    console.log('[Action] usePreloadedBpmDown: Using preloaded results');
+    return context.preloadedSearches?.bpmDown?.candidates || null;
+  },
+  searchLog: ({ context }: { context: AnimalContext }) => {
+    return context.preloadedSearches?.bpmDown?.searchLog || null;
+  },
+  requestPrompt: ({ context }: { context: AnimalContext }): string => {
+    // Update the request prompt to reflect the new BPM
+    const newBpm = context.preloadedSearches?.bpmDown?.searchLog?.filter?.bpm;
+    if (newBpm) {
+      const basePrompt = context.requestPrompt || '';
+      const withoutBpm = basePrompt.replace(/\d{2,3}\s*bpm|\bat\s*\d{2,3}\b|\baround\s*\d{2,3}\b/gi, '').trim();
+      return `${withoutBpm} ${newBpm} BPM`.trim();
+    }
+    return context.requestPrompt || '';
+  },
+  preloadedSearches: null as PreloadedSearches | null, // Clear after use
+});
+
+export const clearPreloadedSearches = assign({
+  preloadedSearches: null as PreloadedSearches | null,
+});
+
+// ============================================================================
 // ERROR HANDLING ACTIONS
 // ============================================================================
 
@@ -237,38 +512,75 @@ export const actions: Record<string, any> = {
   setJammingLine,
   setBargeInLine,
   setSessionEndLine,
+  setAuditionCompleteLine,
+  setFeedbackLine,
+  setClarifyBpmLine,
+  setClarifyPowerHandLine,
+  setClarifyBothLine,
+  setReplayAllLine,
+  setTempoUpLine,
+  setTempoDownLine,
+  setMoreOptionsLine,
   clearAnimalLine,
   setNarrationLine,
-  
+
   // Session
   initSession,
   storeUtterance,
   storeRequestPrompt,
-  
+
   // Candidates/Audition
   storeCandidates,
   initAudition,
   decrementBars,
   nextGroove,
-  
+
   // Selection
   selectGroove,
   incrementUnsure,
   enableFallback,
-  
+
+  // Clarification
+  storePendingFilter,
+  mergeClarifyAnswer,
+  applyFilterDefaults,
+
+  // Tempo
+  setSessionTempoFromGroove,
+  increaseSessionTempo,
+  decreaseSessionTempo,
+
+  // Replay
+  setReplayGroove,
+  initReplayBars,
+
+  // Exclusion
+  excludeCurrentCandidates,
+  clearExcludedGrooves,
+
+  // BPM Search Adjustment
+  increaseSearchBpm,
+  decreaseSearchBpm,
+
+  // Preload Usage
+  usePreloadedMoreOptions,
+  usePreloadedBpmUp,
+  usePreloadedBpmDown,
+  clearPreloadedSearches,
+
   // Loop
   incrementLoopBars,
   resetLoopBars,
-  
+
   // Playback
   stopPlayback,
-  
+
   // Reset
   resetContext,
-  
+
   // Error
   storeError,
-  
+
   // Logging
   logEntry,
   logExit,

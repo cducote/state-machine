@@ -2,7 +2,6 @@
  * Logs Panel - Displays voice/event log
  */
 
-import { useRef, useEffect } from 'react';
 import { formatTimestamp } from '../../util/time';
 
 export type LogEntryType = 'utterance' | 'intent' | 'event' | 'blocked' | 'animal' | 'system';
@@ -18,13 +17,6 @@ interface LogsPanelProps {
 }
 
 export function LogsPanel({ logs }: LogsPanelProps) {
-  const logEndRef = useRef<HTMLDivElement>(null);
-  
-  // Auto-scroll to bottom
-  useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [logs]);
-  
   return (
     <section className="panel voice-log">
       <h2>Voice Log</h2>
@@ -35,7 +27,6 @@ export function LogsPanel({ logs }: LogsPanelProps) {
             <span className="log-message">{entry.message}</span>
           </div>
         ))}
-        <div ref={logEndRef} />
       </div>
     </section>
   );
