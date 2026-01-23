@@ -551,5 +551,3 @@ VITE_NARRATION_ENABLED=true
 - ✅ Preloaded search results for instant response
 - ✅ 3-column UI layout
 - ✅ Time signature parsing (4/4, 4:4, "4 4", "four four")
-- ⏳ TTS integration (future)
-- ⏳ ElevenLabs voice synthesis (future)
