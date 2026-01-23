@@ -67,6 +67,15 @@ export interface NarrationRequest {
 }
 
 // ============================================================================
+// CHAT HISTORY TYPES
+// ============================================================================
+
+export interface ChatMessage {
+  text: string;
+  timestamp: number;
+}
+
+// ============================================================================
 // CONTEXT DEFINITION
 // ============================================================================
 
@@ -74,6 +83,10 @@ export interface AnimalContext {
   // Voice state
   lastUtterance: string;
   animalLine: string; // Last spoken response from Animal
+
+  // Chat history (for production UI)
+  userChatHistory: ChatMessage[];
+  animalChatHistory: ChatMessage[];
 
   // Session state
   sessionId: string | null;
@@ -167,6 +180,8 @@ export type AnimalEvent =
 export const initialContext: AnimalContext = {
   lastUtterance: '',
   animalLine: '',
+  userChatHistory: [],
+  animalChatHistory: [],
   sessionId: null,
   requestPrompt: null,
   tempoBpm: 120,

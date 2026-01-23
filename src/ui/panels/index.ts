@@ -9,3 +9,5 @@ export { VoiceConsole, voiceButtons, type VoiceButton } from './VoiceConsole';
 export { AnimalSaysPanel } from './AnimalSaysPanel';
 export { SearchLogPanel } from './SearchLogPanel';
 export { MicButton } from './MicButton';
+export { ChatLogPanel } from './ChatLogPanel';
+export { AnimalFeedPanel } from './AnimalFeedPanel';

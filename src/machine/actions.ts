@@ -44,81 +44,113 @@ export function generateSessionId(): string {
   return `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// Keep only last 50 messages to prevent memory bloat
+const MAX_CHAT_HISTORY = 50;
+
+function addToChatHistory<T extends { text: string; timestamp: number }>(
+  history: T[],
+  newMessage: T
+): T[] {
+  const updated = [...history, newMessage];
+  return updated.length > MAX_CHAT_HISTORY
+    ? updated.slice(updated.length - MAX_CHAT_HISTORY)
+    : updated;
+}
+
 // ============================================================================
 // NARRATION LINE ACTIONS
 // ============================================================================
 
-export const setWakeLine = assign({
-  animalLine: () => pickRandom(wakeLines),
-});
+// Helper to create line-setting actions that also track animal chat history
+function createLineAction(lineGetter: (context: AnimalContext) => string) {
+  return assign({
+    animalLine: ({ context }: { context: AnimalContext }) => lineGetter(context),
+    animalChatHistory: ({ context }: { context: AnimalContext }) => {
+      const line = lineGetter(context);
+      if (line) {
+        return addToChatHistory(context.animalChatHistory, {
+          text: line,
+          timestamp: Date.now(),
+        });
+      }
+      return context.animalChatHistory;
+    },
+  });
+}
 
-export const setAskVibeLine = assign({
-  animalLine: () => pickRandom(askVibeLines),
-});
+export const setWakeLine = createLineAction(() => pickRandom(wakeLines));
 
-export const setAuditionIntroLine = assign({
-  animalLine: () => pickRandom(auditionIntroLines),
-});
+export const setAskVibeLine = createLineAction(() => pickRandom(askVibeLines));
 
-export const setUnsureLine = assign({
-  animalLine: () => pickRandom(unsureLines),
-});
+export const setAuditionIntroLine = createLineAction(() => pickRandom(auditionIntroLines));
+
+export const setUnsureLine = createLineAction(() => pickRandom(unsureLines));
 
 export const setFallbackLine = assign({
   animalLine: () => pickRandom(fallbackEnabledLines),
   uiFallbackEnabled: true,
+  animalChatHistory: ({ context }: { context: AnimalContext }) => {
+    const line = pickRandom(fallbackEnabledLines);
+    return addToChatHistory(context.animalChatHistory, {
+      text: line,
+      timestamp: Date.now(),
+    });
+  },
 });
 
-export const setJammingLine = assign({
-  animalLine: () => pickRandom(jammingLines),
-});
+export const setJammingLine = createLineAction(() => pickRandom(jammingLines));
 
-export const setBargeInLine = assign({
-  animalLine: () => pickRandom(bargeInLines),
-});
+export const setBargeInLine = createLineAction(() => pickRandom(bargeInLines));
 
-export const setSessionEndLine = assign({
-  animalLine: () => pickRandom(sessionEndLines),
-});
+export const setSessionEndLine = createLineAction(() => pickRandom(sessionEndLines));
 
-export const setAuditionCompleteLine = assign({
-  animalLine: () => pickRandom(auditionCompleteLines),
-});
+export const setAuditionCompleteLine = createLineAction(() => pickRandom(auditionCompleteLines));
 
-export const setFeedbackLine = assign({
-  animalLine: () => pickRandom(feedbackLines),
-});
+export const setFeedbackLine = createLineAction(() => pickRandom(feedbackLines));
 
 export const setClarifyBpmLine = assign({
   animalLine: () => pickRandom(clarifyBpmLines),
   clarifyingField: 'bpm' as const,
+  animalChatHistory: ({ context }: { context: AnimalContext }) => {
+    const line = pickRandom(clarifyBpmLines);
+    return addToChatHistory(context.animalChatHistory, {
+      text: line,
+      timestamp: Date.now(),
+    });
+  },
 });
 
 export const setClarifyPowerHandLine = assign({
   animalLine: () => pickRandom(clarifyPowerHandLines),
   clarifyingField: 'powerHand' as const,
+  animalChatHistory: ({ context }: { context: AnimalContext }) => {
+    const line = pickRandom(clarifyPowerHandLines);
+    return addToChatHistory(context.animalChatHistory, {
+      text: line,
+      timestamp: Date.now(),
+    });
+  },
 });
 
 export const setClarifyBothLine = assign({
   animalLine: () => pickRandom(clarifyBothLines),
   clarifyingField: 'bpm' as const, // Start with BPM
+  animalChatHistory: ({ context }: { context: AnimalContext }) => {
+    const line = pickRandom(clarifyBothLines);
+    return addToChatHistory(context.animalChatHistory, {
+      text: line,
+      timestamp: Date.now(),
+    });
+  },
 });
 
-export const setReplayAllLine = assign({
-  animalLine: () => pickRandom(replayAllLines),
-});
+export const setReplayAllLine = createLineAction(() => pickRandom(replayAllLines));
 
-export const setTempoUpLine = assign({
-  animalLine: () => pickRandom(tempoUpLines),
-});
+export const setTempoUpLine = createLineAction(() => pickRandom(tempoUpLines));
 
-export const setTempoDownLine = assign({
-  animalLine: () => pickRandom(tempoDownLines),
-});
+export const setTempoDownLine = createLineAction(() => pickRandom(tempoDownLines));
 
-export const setMoreOptionsLine = assign({
-  animalLine: () => pickRandom(moreOptionsLines),
-});
+export const setMoreOptionsLine = createLineAction(() => pickRandom(moreOptionsLines));
 
 export const clearAnimalLine = assign({
   animalLine: '',
@@ -139,6 +171,21 @@ export const setNarrationLine = assign({
     return '';
   },
   narrationPending: false,
+  animalChatHistory: ({ context, event }: { context: AnimalContext; event: any }) => {
+    let line = '';
+    if (event.output && event.output.line) {
+      line = event.output.line;
+    } else if (event.type === 'NARRATION_READY' && event.line) {
+      line = event.line;
+    }
+    if (line) {
+      return addToChatHistory(context.animalChatHistory, {
+        text: line,
+        timestamp: Date.now(),
+      });
+    }
+    return context.animalChatHistory;
+  },
 });
 
 // ============================================================================
@@ -168,6 +215,15 @@ export const storeUtterance = assign({
   lastUtterance: ({ event }: { event: AnimalEvent }) => {
     if (event.type === 'VOICE_UTTERANCE') return event.text;
     return '';
+  },
+  userChatHistory: ({ context, event }: { context: AnimalContext; event: AnimalEvent }) => {
+    if (event.type === 'VOICE_UTTERANCE') {
+      return addToChatHistory(context.userChatHistory, {
+        text: event.text,
+        timestamp: Date.now(),
+      });
+    }
+    return context.userChatHistory;
   },
 });
 

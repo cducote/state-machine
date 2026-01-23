@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 /grooves.db
 /scripts
+.interface-design/
+/.interface-design/
+./.interface-design/*

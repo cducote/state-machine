@@ -1,9 +1,10 @@
 /**
- * App Shell - Main application layout
- * 
+ * App Shell - Main application layout with dual-tab system
+ *
  * This is a thin UI layer that:
- * - Renders state/context from the machine
- * - Sends events via the voice router
+ * - Manages machine instance and state
+ * - Routes voice events to the machine
+ * - Provides tab switching between Dev and Production views
  * - Contains no business logic
  */
 
@@ -16,18 +17,15 @@ import { parseVoiceCommand, getMissingRequiredFields, applyDefaults } from '../d
 import { getStateString } from '../runtime/interpret';
 import { speak } from '../adapters/ttsAdapter';
 
-import {
-  StatePanel,
-  LogsPanel,
-  PlaybackPanel,
-  CandidatesPanel,
-  VoiceConsole,
-  AnimalSaysPanel,
-  SearchLogPanel,
-  MicButton,
-  type LogEntry,
-  type VoiceButton,
-} from './panels';
+import { DevView } from './views/DevView';
+import { ProductionView } from './views/ProductionView';
+import type { LogEntry, VoiceButton } from './panels';
+
+// ============================================================================
+// TYPES
+// ============================================================================
+
+type ViewMode = 'production' | 'dev';
 
 // ============================================================================
 // COMPONENT
@@ -36,28 +34,26 @@ import {
 export function AppShell() {
   const [state, send] = useMachine(animalMachine);
   const [voiceLog, setVoiceLog] = useState<LogEntry[]>([]);
+  const [activeView, setActiveView] = useState<ViewMode>('production'); // Default to production
   const prevAnimalLine = useRef<string>('');
-  
+
   // Get current state as string
   const currentState = getStateString(state.value);
   const context = state.context as AnimalContext;
-  
+
   // State flags
-  const isAuditioning = currentState.includes('auditioning');
-  const isJamming = currentState.includes('jamming');
-  const isUnsure = currentState.includes('unsureSelection');
   const isClarifying = currentState.includes('clarifying');
+  const isUnsure = currentState.includes('unsureSelection');
   const isFeedback = currentState.includes('feedback');
-  const showFallback = context.uiFallbackEnabled && isUnsure;
-  
+
   // ============================================================================
   // LOGGING
   // ============================================================================
-  
+
   const addLog = (type: LogEntry['type'], message: string) => {
     setVoiceLog(prev => [...prev.slice(-99), { timestamp: new Date(), type, message }]);
   };
-  
+
   // Log animal line changes and speak via TTS
   useEffect(() => {
     if (context.animalLine && context.animalLine !== prevAnimalLine.current) {
@@ -66,16 +62,16 @@ export function AppShell() {
       prevAnimalLine.current = context.animalLine;
     }
   }, [context.animalLine]);
-  
+
   // Log state transitions
   useEffect(() => {
     addLog('system', `State → ${currentState}`);
   }, [currentState]);
-  
+
   // ============================================================================
   // EVENT HANDLERS
   // ============================================================================
-  
+
   const handleVoiceButton = (button: VoiceButton) => {
     // Special handling for direct control buttons
     if (button.utterance === '__BARGE_IN__') {
@@ -88,49 +84,49 @@ export function AppShell() {
       send({ type: 'STOP' });
       return;
     }
-    
+
     // Log utterance
     addLog('utterance', `"${button.utterance}"`);
-    
+
     // Route the utterance
     const result: RouteResult = routeUtterance(button.utterance, state.value, context);
-    
+
     // Log intent
     addLog('intent', `→ ${result.intent} (${result.confidence})`);
-    
+
     // Check if blocked
     if (result.blocked) {
       addLog('blocked', result.blockedReason || 'Blocked in current state');
       return;
     }
-    
+
     // Send appropriate event based on intent
     switch (result.intent) {
       case 'wake':
         addLog('event', 'WAKE');
         send({ type: 'WAKE' });
         break;
-        
+
       case 'new_session':
         addLog('event', 'NEW_SESSION');
         send({ type: 'NEW_SESSION' });
         break;
-        
+
       case 'end_session':
         addLog('event', 'END_SESSION');
         send({ type: 'END_SESSION' });
         break;
-        
+
       case 'stop':
         addLog('event', 'STOP');
         send({ type: 'STOP' });
         break;
-        
+
       case 'barge_in':
         addLog('event', 'BARGE_IN');
         send({ type: 'BARGE_IN' });
         break;
-        
+
       case 'request_prompt':
         // Check if we're in clarifying state - send CLARIFY_ANSWER
         if (isClarifying) {
@@ -157,7 +153,7 @@ export function AppShell() {
           }
         }
         break;
-        
+
       case 'select_a':
       case 'select_b':
       case 'select_c':
@@ -167,7 +163,7 @@ export function AppShell() {
           send({ type: 'SELECT_GROOVE', groove });
         }
         break;
-        
+
       case 'tempo_up':
         addLog('event', 'TEMPO_UP');
         send({ type: 'TEMPO_UP' });
@@ -224,7 +220,7 @@ export function AppShell() {
         break;
     }
   };
-  
+
   const handleFallbackSelect = (groove: GrooveId) => {
     addLog('event', `FALLBACK_SELECT: ${groove}`);
     send({ type: 'FALLBACK_SELECT', groove });
@@ -251,61 +247,62 @@ export function AppShell() {
     addLog('system', listening ? '[STT] Listening started' : '[STT] Listening stopped');
   };
 
+  // Handle text submission from production view
+  const handleSubmitMessage = (text: string) => {
+    const button: VoiceButton = {
+      label: text,
+      utterance: text,
+      category: 'request',
+    };
+    handleVoiceButton(button);
+  };
+
   // ============================================================================
   // RENDER
   // ============================================================================
-  
+
   return (
     <div className="app">
       <header className="app-header">
         <h1>AnimalAI</h1>
         <p className="subtitle">Voice-Flow State Machine • XState + React</p>
+
+        {/* Tab Switcher */}
+        <div className="view-tabs">
+          <button
+            className={`tab-button ${activeView === 'production' ? 'active' : ''}`}
+            onClick={() => setActiveView('production')}
+          >
+            Production
+          </button>
+          <button
+            className={`tab-button ${activeView === 'dev' ? 'active' : ''}`}
+            onClick={() => setActiveView('dev')}
+          >
+            Dev
+          </button>
+        </div>
       </header>
 
-      <div className="main-grid three-column">
-        {/* LEFT COLUMN - Input Controls */}
-        <aside className="input-column">
-          <div className="column-header">Input</div>
-          <MicButton
-            onSpeechResult={handleSpeechResult}
-            onInterimResult={handleInterimSpeech}
-            onListeningChange={handleListeningChange}
-          />
-          <VoiceConsole
-            onVoiceButton={handleVoiceButton}
-            onFallbackSelect={handleFallbackSelect}
-            showFallback={showFallback}
-          />
-        </aside>
-
-        {/* CENTER COLUMN - Status & Widgets */}
-        <main className="center-column">
-          <AnimalSaysPanel line={context.animalLine} />
-          <div className="widget-grid">
-            <StatePanel stateValue={state.value} context={context} />
-            <PlaybackPanel
-              context={context}
-              isAuditioning={isAuditioning}
-              isJamming={isJamming}
-            />
-          </div>
-          <SearchLogPanel searchLog={context.searchLog} />
-          {context.candidates && (
-            <CandidatesPanel
-              candidates={context.candidates}
-              auditionIndex={context.auditionIndex}
-              selectedGroove={context.selectedGroove}
-              isAuditioning={isAuditioning}
-            />
-          )}
-        </main>
-
-        {/* RIGHT COLUMN - Voice Log */}
-        <aside className="log-column">
-          <div className="column-header">Voice Log</div>
-          <LogsPanel logs={voiceLog} />
-        </aside>
-      </div>
+      {/* Conditionally render views based on active tab */}
+      {activeView === 'production' ? (
+        <ProductionView
+          stateValue={state.value}
+          context={context}
+          onSubmitMessage={handleSubmitMessage}
+        />
+      ) : (
+        <DevView
+          stateValue={state.value}
+          context={context}
+          voiceLog={voiceLog}
+          onVoiceButton={handleVoiceButton}
+          onFallbackSelect={handleFallbackSelect}
+          onSpeechResult={handleSpeechResult}
+          onInterimSpeech={handleInterimSpeech}
+          onListeningChange={handleListeningChange}
+        />
+      )}
     </div>
   );
 }
