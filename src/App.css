@@ -640,7 +640,7 @@
 }
 
 .log-event .log-message {
-  color: #4ade80;
+  color: #0f8e3e;
 }
 
 .log-blocked .log-message {
@@ -648,7 +648,7 @@
 }
 
 .log-animal .log-message {
-  color: #fbbf24;
+  color: #c80000;
   font-style: italic;
 }
 
@@ -786,7 +786,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 1rem;
-  background: linear-gradient(180deg, #0f1510, #0a0d0b);
+  background: linear-gradient(180deg, #0f1510, #2e6c43);
   border-bottom: 1px solid #1a1a1a;
 }
 
