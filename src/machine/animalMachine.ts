@@ -39,6 +39,8 @@ import { actions } from './actions';
 import { barTimerActor, announceTimerActor } from '../actors/playbackActor';
 import { grooveSearchActor } from '../actors/grooveSearchActor';
 import { narrationActor } from '../actors/narrationActor';
+import { loadGroovesActor } from '../actors/logicProActor';
+import { virtualMidiLoadActor, virtualMidiAuditionActor, virtualMidiJamActor } from '../actors/virtualMidiActor';
 
 // ============================================================================
 // MACHINE DEFINITION
@@ -347,7 +349,7 @@ export const animalMachine = setup({
           } as any,
         },
 
-        // More options confirmation
+        // More options confirmation (for non-preloaded path - searching)
         moreOptions: {
           entry: ['logEntry'],
           exit: ['logExit'],
@@ -361,6 +363,24 @@ export const animalMachine = setup({
             onError: {
               target: '#animalVoiceFlow.sessionActive.lookingUpGrooves',
               actions: ['setMoreOptionsLine', 'excludeCurrentCandidates'],
+            },
+          } as any,
+        },
+
+        // More options intro (for preloaded path - immediate playback)
+        moreOptionsIntro: {
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          invoke: {
+            src: narrationActor,
+            input: () => ({ kind: 'moreOptionsIntro' as const }),
+            onDone: {
+              target: '#animalVoiceFlow.sessionActive.announceAudition',
+              actions: ['setNarrationLine'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.sessionActive.announceAudition',
+              actions: ['setMoreOptionsIntroLine'],
             },
           } as any,
         },
@@ -486,13 +506,83 @@ export const animalMachine = setup({
               prompt: context.requestPrompt || '',
               tempoBpm: context.tempoBpm,
             }),
-            onDone: {
-              target: '#animalVoiceFlow.speaking.auditionIntro',
-              actions: ['storeCandidates'],
-            },
+            onDone: [
+              {
+                guard: 'isLogicProEnabled',
+                target: 'loadingToLogicPro',
+                actions: ['storeCandidates'],
+              },
+              {
+                guard: 'isVirtualMidiEnabled',
+                target: 'loadingVirtualMidi',
+                actions: ['storeCandidates'],
+              },
+              {
+                target: '#animalVoiceFlow.speaking.auditionIntro',
+                actions: ['storeCandidates'],
+              },
+            ],
             onError: {
               target: '#animalVoiceFlow.error',
               actions: ['storeError'],
+            },
+          } as any,
+        },
+
+        // ----------------------------------------------------------------------
+        // LOADING TO LOGIC PRO - Loading MIDI files into Logic Pro
+        // ----------------------------------------------------------------------
+        loadingToLogicPro: {
+          description: 'Loading MIDI files into Logic Pro...',
+          entry: ['logEntry', 'setLoadingLogicProLine'],
+          exit: ['logExit'],
+          invoke: {
+            src: loadGroovesActor,
+            input: ({ context }: { context: AnimalContext }) => ({
+              midiPaths: [
+                context.candidates?.[0]?.localPath || '',
+                context.candidates?.[1]?.localPath || '',
+                context.candidates?.[2]?.localPath || '',
+              ] as [string, string, string],
+              // Use the BPM from the user's request, not the groove's native BPM
+              tempo: context.searchLog?.filter?.bpm || context.sessionTempo || context.tempoBpm,
+            }),
+            onDone: {
+              target: '#animalVoiceFlow.speaking.auditionIntro',
+              actions: ['setLogicProGroovesLoaded'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.error',
+              actions: ['storeLogicProError'],
+            },
+          } as any,
+        },
+
+        // ----------------------------------------------------------------------
+        // LOADING VIRTUAL MIDI - Loading MIDI files into Virtual MIDI controller
+        // ----------------------------------------------------------------------
+        loadingVirtualMidi: {
+          description: 'Loading MIDI files into Virtual MIDI controller...',
+          entry: ['logEntry', 'setLoadingVirtualMidiLine'],
+          exit: ['logExit'],
+          invoke: {
+            src: virtualMidiLoadActor,
+            input: ({ context }: { context: AnimalContext }) => ({
+              midiPaths: [
+                context.candidates?.[0]?.localPath || '',
+                context.candidates?.[1]?.localPath || '',
+                context.candidates?.[2]?.localPath || '',
+              ] as [string, string, string],
+              // Use the BPM from the user's request
+              bpm: context.searchLog?.filter?.bpm || context.sessionTempo || context.tempoBpm,
+            }),
+            onDone: {
+              target: '#animalVoiceFlow.speaking.auditionIntro',
+              actions: ['setVirtualMidiLoaded'],
+            },
+            onError: {
+              target: '#animalVoiceFlow.error',
+              actions: ['storeVirtualMidiError'],
             },
           } as any,
         },
@@ -516,18 +606,54 @@ export const animalMachine = setup({
         },
         
         // ----------------------------------------------------------------------
-        // AUDITIONING - Playing through A, B, C (4 bars each)
+        // AUDITIONING - Playing through A, B, C (8 bars each)
         // ----------------------------------------------------------------------
         auditioning: {
           description: 'Playing through grooves A → B → C. You can interrupt to select.',
-          entry: ['logEntry'],
-          exit: ['logExit'],
-          invoke: {
-            src: barTimerActor,
-          } as any,
+          entry: [
+            'logEntry',
+            ({ context }: { context: AnimalContext }) => {
+              console.log('[Machine] auditioning entry - actor selection:', {
+                virtualMidiEnabled: context.virtualMidiConfig?.enabled,
+                usingActor: context.virtualMidiConfig?.enabled ? 'virtualMidiAuditionActor' : 'barTimerActor',
+                bpm: context.searchLog?.filter?.bpm || context.sessionTempo || context.tempoBpm,
+                candidates: context.candidates?.map(c => c.localPath),
+              });
+            },
+          ],
+          exit: ['logExit', 'setVirtualMidiStopped'],
+          // Use initial state to select which actor to invoke
+          initial: 'selectingActor',
+          states: {
+            selectingActor: {
+              always: [
+                {
+                  guard: 'isVirtualMidiEnabled',
+                  target: 'virtualMidiPlayback',
+                },
+                {
+                  target: 'simulatedPlayback',
+                },
+              ],
+            },
+            virtualMidiPlayback: {
+              invoke: {
+                src: virtualMidiAuditionActor,
+                input: ({ context }: { context: AnimalContext }) => ({
+                  bpm: context.searchLog?.filter?.bpm || context.sessionTempo || context.tempoBpm,
+                  barsPerGroove: context.virtualMidiConfig?.barsPerGroove || 8,
+                }),
+              },
+            },
+            simulatedPlayback: {
+              invoke: {
+                src: barTimerActor,
+              },
+            },
+          },
           on: {
             TICK_BAR: {
-              target: 'auditioning',
+              // Stay in current state, just decrement bars
               actions: ['decrementBars'],
             },
             // Interrupt and select during audition
@@ -544,11 +670,26 @@ export const animalMachine = setup({
               target: '#animalVoiceFlow.speaking.bargeIn',
               actions: ['stopPlayback'],
             },
+            // Virtual MIDI groove transition events
+            AUDITION_GROOVE_STARTED: {
+              // Just log, the bar counting handles the actual transition
+              actions: [() => console.log('[Machine] Groove started event received')],
+            },
+            // Virtual MIDI audition complete - all 3 grooves played
+            AUDITION_COMPLETE: {
+              target: '#animalVoiceFlow.speaking.auditionComplete',
+              actions: [() => console.log('[Machine] Audition complete event received')],
+            },
+            // Virtual MIDI error handling
+            MIDI_ERROR: {
+              target: '#animalVoiceFlow.error',
+              actions: ['storeVirtualMidiError'],
+            },
           },
           always: [
             {
               guard: 'shouldNextGroove',
-              target: 'auditioning',
+              // Stay in current playback state, just advance groove
               actions: ['nextGroove'],
             },
             {
@@ -595,13 +736,18 @@ export const animalMachine = setup({
             MORE_OPTIONS: [
               {
                 guard: 'hasPreloadedMoreOptions',
-                target: 'announceAudition',
+                target: '#animalVoiceFlow.speaking.moreOptionsIntro',
                 actions: ['usePreloadedMoreOptions'],
               },
               {
                 target: '#animalVoiceFlow.speaking.moreOptions',
               },
             ],
+            // Get more grooves like a specific candidate (A/B/C)
+            MORE_LIKE_GROOVE: {
+              target: '#animalVoiceFlow.speaking.moreOptions',
+              actions: ['setMoreLikeGroove', 'excludeCurrentCandidates'],
+            },
             // Adjust BPM and re-search
             // Use preloaded results if available, otherwise do fresh search
             BPM_UP: [
@@ -652,18 +798,42 @@ export const animalMachine = setup({
         },
 
         // ----------------------------------------------------------------------
-        // REPLAYING ONE - Replay a specific groove 4 times then go to feedback
+        // REPLAYING ONE - Replay a specific groove then go to feedback
         // ----------------------------------------------------------------------
         replayingOne: {
           description: 'Replaying a specific groove before feedback.',
           entry: ['logEntry', 'initReplayBars'],
-          exit: ['logExit'],
-          invoke: {
-            src: barTimerActor,
-          } as any,
+          exit: ['logExit', 'setVirtualMidiStopped'],
+          initial: 'selectingActor',
+          states: {
+            selectingActor: {
+              always: [
+                {
+                  guard: 'isVirtualMidiEnabled',
+                  target: 'virtualMidiPlayback',
+                },
+                {
+                  target: 'simulatedPlayback',
+                },
+              ],
+            },
+            virtualMidiPlayback: {
+              invoke: {
+                src: virtualMidiJamActor,
+                input: ({ context }: { context: AnimalContext }) => ({
+                  bpm: context.sessionTempo || context.tempoBpm,
+                  groove: context.selectedGroove || 'A',
+                }),
+              },
+            },
+            simulatedPlayback: {
+              invoke: {
+                src: barTimerActor,
+              },
+            },
+          },
           on: {
             TICK_BAR: {
-              target: 'replayingOne',
               actions: ['decrementBars'],
             },
             SELECT_GROOVE: {
@@ -673,6 +843,14 @@ export const animalMachine = setup({
             BARGE_IN: {
               target: '#animalVoiceFlow.speaking.feedback',
               actions: ['stopPlayback'],
+            },
+            REPLAY_COMPLETE: {
+              target: '#animalVoiceFlow.speaking.feedback',
+            },
+            // Virtual MIDI error handling
+            MIDI_ERROR: {
+              target: '#animalVoiceFlow.error',
+              actions: ['storeVirtualMidiError'],
             },
           },
           always: {
@@ -686,14 +864,38 @@ export const animalMachine = setup({
         // ----------------------------------------------------------------------
         jamming: {
           description: 'Looping selected groove. Use BARGE_IN to pause.',
-          entry: ['logEntry'],
-          exit: ['logExit'],
-          invoke: {
-            src: barTimerActor,
-          } as any,
+          entry: ['logEntry', 'setVirtualMidiPlaying'],
+          exit: ['logExit', 'setVirtualMidiStopped'],
+          initial: 'selectingActor',
+          states: {
+            selectingActor: {
+              always: [
+                {
+                  guard: 'isVirtualMidiEnabled',
+                  target: 'virtualMidiPlayback',
+                },
+                {
+                  target: 'simulatedPlayback',
+                },
+              ],
+            },
+            virtualMidiPlayback: {
+              invoke: {
+                src: virtualMidiJamActor,
+                input: ({ context }: { context: AnimalContext }) => ({
+                  bpm: context.sessionTempo || context.tempoBpm,
+                  groove: context.selectedGroove || 'A',
+                }),
+              },
+            },
+            simulatedPlayback: {
+              invoke: {
+                src: barTimerActor,
+              },
+            },
+          },
           on: {
             TICK_BAR: {
-              target: 'jamming',
               actions: ['incrementLoopBars'],
             },
             BARGE_IN: {
@@ -708,6 +910,19 @@ export const animalMachine = setup({
             TEMPO_DOWN: {
               target: '#animalVoiceFlow.speaking.tempoDown',
               actions: ['decreaseSessionTempo'],
+            },
+            // Request current tempo - Animal says the tempo without changing state
+            REQUEST_TEMPO: {
+              actions: ['respondWithCurrentTempo'],
+            },
+            // Set specific tempo - "set tempo to 142"
+            SET_TEMPO: {
+              actions: ['setSpecificTempo'],
+            },
+            // Virtual MIDI error handling
+            MIDI_ERROR: {
+              target: '#animalVoiceFlow.error',
+              actions: ['storeVirtualMidiError'],
             },
           },
           // Auto-stop after 200 bars (safety limit)
@@ -734,17 +949,30 @@ export const animalMachine = setup({
               target: '#animalVoiceFlow.speaking.tempoDown',
               actions: ['decreaseSessionTempo'],
             },
+            // Request current tempo - Animal says the tempo without changing state
+            REQUEST_TEMPO: {
+              actions: ['respondWithCurrentTempo'],
+            },
+            // Set specific tempo - "set tempo to 142"
+            SET_TEMPO: {
+              actions: ['setSpecificTempo'],
+            },
             // Use preloaded results if available, otherwise do fresh search
             MORE_OPTIONS: [
               {
                 guard: 'hasPreloadedMoreOptions',
-                target: 'announceAudition',
+                target: '#animalVoiceFlow.speaking.moreOptionsIntro',
                 actions: ['usePreloadedMoreOptions'],
               },
               {
                 target: '#animalVoiceFlow.speaking.moreOptions',
               },
             ],
+            // Get more grooves like a specific candidate (A/B/C)
+            MORE_LIKE_GROOVE: {
+              target: '#animalVoiceFlow.speaking.moreOptions',
+              actions: ['setMoreLikeGroove', 'excludeCurrentCandidates'],
+            },
             // Adjust BPM and re-search
             // Use preloaded results if available, otherwise do fresh search
             BPM_UP: [

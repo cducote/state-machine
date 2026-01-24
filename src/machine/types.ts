@@ -17,6 +17,12 @@ export interface Candidate {
   id: GrooveId;
   title: string;
   description: string;
+  /** Absolute path to the MIDI file for Logic Pro import */
+  localPath?: string;
+  /** BPM of the groove */
+  bpm?: number;
+  /** Database record ID (for exclusion list) */
+  recordId?: number;
 }
 
 // ============================================================================
@@ -32,6 +38,55 @@ export interface PreloadedSearches {
   moreOptions: PreloadedSearch | null;
   bpmUp: PreloadedSearch | null;
   bpmDown: PreloadedSearch | null;
+}
+
+// ============================================================================
+// LOGIC PRO TYPES
+// ============================================================================
+
+export interface LogicProState {
+  isConnected: boolean;
+  isPlaying: boolean;
+  currentBar: number;
+  currentBeat: number;
+  tempo: number;
+  loadedGrooves: {
+    A: string | null;
+    B: string | null;
+    C: string | null;
+  };
+}
+
+export interface LogicProConfig {
+  barPositions: [number, number, number];
+  barsPerGroove: number;
+  enabled: boolean;
+}
+
+// ============================================================================
+// VIRTUAL MIDI TYPES
+// ============================================================================
+
+export interface VirtualMidiState {
+  isConnected: boolean;
+  isPlaying: boolean;
+  currentBar: number;
+  currentBeat: number;
+  bpm: number;
+  loadedGrooves: {
+    A: string | null;
+    B: string | null;
+    C: string | null;
+  };
+  error: string | null;
+}
+
+export interface VirtualMidiConfig {
+  enabled: boolean;
+  pythonPath: string;
+  controllerPath: string;
+  midiOutputPort?: string;
+  barsPerGroove: number;
 }
 
 // ============================================================================
@@ -57,7 +112,8 @@ export type NarrationKind =
   | 'replayOne'
   | 'tempoUp'
   | 'tempoDown'
-  | 'moreOptions';
+  | 'moreOptions'
+  | 'moreOptionsIntro';
 
 export interface NarrationRequest {
   kind: NarrationKind;
@@ -124,6 +180,15 @@ export interface AnimalContext {
 
   // Preloaded search results (computed during audition for faster response)
   preloadedSearches: PreloadedSearches | null;
+
+  // Logic Pro integration state
+  logicPro: LogicProState | null;
+  logicProError: string | null;
+  logicProConfig: LogicProConfig;
+
+  // Virtual MIDI integration state
+  virtualMidi: VirtualMidiState;
+  virtualMidiConfig: VirtualMidiConfig;
 }
 
 // ============================================================================
@@ -156,9 +221,12 @@ export type AnimalEvent =
   // Feedback events
   | { type: 'TEMPO_UP' }
   | { type: 'TEMPO_DOWN' }
+  | { type: 'REQUEST_TEMPO' }
+  | { type: 'SET_TEMPO'; bpm: number }
   | { type: 'BPM_UP' }
   | { type: 'BPM_DOWN' }
   | { type: 'MORE_OPTIONS' }
+  | { type: 'MORE_LIKE_GROOVE'; groove: GrooveId }
   | { type: 'FEEDBACK_RESPONSE'; text: string }
 
   // Internal events (from actors)
@@ -171,7 +239,23 @@ export type AnimalEvent =
 
   // Narration events
   | { type: 'NARRATION_READY'; line: string }
-  | { type: 'NARRATION_ERROR'; error: string };
+  | { type: 'NARRATION_ERROR'; error: string }
+
+  // Logic Pro events
+  | { type: 'LOGIC_PRO_CONNECTED' }
+  | { type: 'LOGIC_PRO_DISCONNECTED'; error?: string }
+  | { type: 'LOGIC_PRO_GROOVES_LOADED' }
+  | { type: 'LOGIC_PRO_LOAD_ERROR'; error: string }
+  | { type: 'LOGIC_PRO_ERROR'; error: string }
+  | { type: 'AUDITION_GROOVE_STARTED'; groove: GrooveId }
+  | { type: 'REPLAY_COMPLETE' }
+
+  // Virtual MIDI events
+  | { type: 'VIRTUAL_MIDI_CONNECTED' }
+  | { type: 'VIRTUAL_MIDI_DISCONNECTED'; error?: string }
+  | { type: 'VIRTUAL_MIDI_LOADED' }
+  | { type: 'VIRTUAL_MIDI_LOAD_ERROR'; error: string }
+  | { type: 'MIDI_ERROR'; error: string };
 
 // ============================================================================
 // INITIAL CONTEXT
@@ -201,7 +285,45 @@ export const initialContext: AnimalContext = {
   narrationPending: false,
   searchLog: null,
   preloadedSearches: null,
+  // Logic Pro state
+  logicPro: null,
+  logicProError: null,
+  logicProConfig: {
+    barPositions: [1, 9, 17],
+    barsPerGroove: 8,
+    enabled: false, // Disabled by default, enable when Logic Pro is available
+  },
+  // Virtual MIDI state
+  virtualMidi: {
+    isConnected: false,
+    isPlaying: false,
+    currentBar: 0,
+    currentBeat: 0,
+    bpm: 120,
+    loadedGrooves: {
+      A: null,
+      B: null,
+      C: null,
+    },
+    error: null,
+  },
+  virtualMidiConfig: {
+    // @ts-ignore - Vite env vars
+    enabled: typeof import.meta !== 'undefined' && import.meta.env?.VITE_VIRTUAL_MIDI_ENABLED === 'true',
+    pythonPath: './_logic-automation/venv/bin/python3',
+    controllerPath: './_logic-automation/virtual_midi_controller.py',
+    // @ts-ignore - Vite env vars
+    midiOutputPort: typeof import.meta !== 'undefined' ? import.meta.env?.VITE_MIDI_OUTPUT_PORT : undefined,
+    barsPerGroove: 8,
+  },
 };
+
+// Debug: Log initial config
+console.log('[Types] Initial virtualMidiConfig:', {
+  // @ts-ignore
+  envVar: typeof import.meta !== 'undefined' ? import.meta.env?.VITE_VIRTUAL_MIDI_ENABLED : 'import.meta undefined',
+  enabled: initialContext.virtualMidiConfig.enabled,
+});
 
 // ============================================================================
 // TYPE GUARDS

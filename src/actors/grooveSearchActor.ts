@@ -10,7 +10,7 @@
 import { fromPromise } from 'xstate';
 import type { Candidate } from '../machine/types';
 import { delay } from '../util/time';
-import { searchGrooves, findNearestBpm, getTotalGrooves } from '../database/grooveQuery';
+import { searchGrooves, searchGroovesWithUniqueParents, findNearestBpm, getTotalGrooves } from '../database/grooveQuery';
 import { parseVoiceCommand, formatFilter, applyDefaults } from '../database/grooveParser';
 import type { GrooveRecord, SearchLogData, SearchCandidate } from '../database/types';
 
@@ -55,6 +55,10 @@ function grooveToCandidate(groove: GrooveRecord, id: 'A' | 'B' | 'C'): Candidate
     id,
     title: `${groove.name} (${groove.packName})`,
     description: parts.join(' • '),
+    // Include path and BPM for Logic Pro integration
+    localPath: groove.localPath,
+    bpm: groove.bpm,
+    recordId: groove.id,
   };
 }
 
@@ -134,8 +138,9 @@ export const grooveSearchActor = fromPromise(async ({ input }: { input: SearchIn
 
   console.log('[GrooveSearchActor] Parsed filter:', formatFilter(filter));
 
-  // Search for matching grooves
-  let results = searchGrooves(filter, 3);
+  // Search for matching grooves with unique parent folders
+  // This ensures variety by selecting grooves from different packs/families
+  let results = searchGroovesWithUniqueParents(filter, 3);
 
   // If no results, try with relaxed BPM tolerance
   if (results.length === 0 && filter.bpm) {

@@ -17,14 +17,14 @@ import type { NarrationKind } from '../machine/types';
 
 export const wakeLines: string[] = [
   "Sup dude?",
-  "Yo!",
-  "What's good?",
-  "Hey!",
+  "Yo, what's up?",
+  "What's good, bro?",
+  "Hey dude!",
   "What's up?",
-  "Ready when you are!",
-  "I'm listening!",
+  "Ready when you are, bro",
+  "I'm all ears, dude",
   "Yeah?",
-  "What do you need?",
+  "What do you need, dude?",
 ];
 
 // ============================================================================
@@ -32,14 +32,14 @@ export const wakeLines: string[] = [
 // ============================================================================
 
 export const askVibeLines: string[] = [
-  "What's the vibe today?",
-  "What's the style?",
-  "Tell me what to play brother",
-  "Let's rock dude, how do you want it?",
+  "What's the vibe today, dude?",
+  "What's the style, bro?",
+  "Tell me what to play, dude",
+  "Let's rock bro, how do you want it?",
   "What kind of groove are we feeling?",
-  "Hit me with a vibe!",
-  "What are we jamming today?",
-  "Give me a direction",
+  "Hit me with a vibe, dude!",
+  "What are we jamming today, bro?",
+  "Give me a direction, dude",
   "What sound are we going for?",
 ];
 
@@ -48,15 +48,15 @@ export const askVibeLines: string[] = [
 // ============================================================================
 
 export const auditionIntroLines: string[] = [
-  "Check these out",
-  "Try these",
+  "Check these out, dude",
+  "Try these, bro",
   "Let's go!",
-  "Here we go!",
+  "Here we go, dude!",
   "Listen to these three",
-  "Got three options for you",
-  "Alright, here's what I found",
+  "Got three options for you, bro",
+  "Alright dude, here's what I found",
   "Three grooves coming up",
-  "Check it out",
+  "Check it out, dude",
 ];
 
 // ============================================================================
@@ -64,12 +64,12 @@ export const auditionIntroLines: string[] = [
 // ============================================================================
 
 export const unsureLines: string[] = [
-  "Which one did you like?",
-  "A, B, or C?",
+  "Which one did you like, dude?",
+  "A, B, or C, bro?",
   "Which groove caught your ear?",
   "What do you think? Pick A, B, or C",
-  "Which one was your favorite?",
-  "Let me know which one",
+  "Which one was your favorite, dude?",
+  "Let me know which one, bro",
   "Which one should we go with?",
 ];
 
@@ -78,11 +78,11 @@ export const unsureLines: string[] = [
 // ============================================================================
 
 export const fallbackEnabledLines: string[] = [
-  "No worries, just click one of these buttons",
-  "Here, pick one with the buttons",
-  "Let's make it easy - just tap your choice",
-  "Use the buttons below to pick",
-  "Go ahead and click your choice",
+  "No worries dude, just click one of these buttons",
+  "Here bro, pick one with the buttons",
+  "Let's make it easy - just tap your choice, dude",
+  "Use the buttons below to pick, bro",
+  "Go ahead and click your choice, dude",
 ];
 
 // ============================================================================
@@ -90,13 +90,13 @@ export const fallbackEnabledLines: string[] = [
 // ============================================================================
 
 export const jammingLines: string[] = [
-  "Nice choice! Let's jam!",
-  "Good pick! Here we go!",
+  "Nice choice dude! Let's jam!",
+  "Good pick bro! Here we go!",
   "Alright, looping it!",
-  "You got it!",
-  "Locked in!",
+  "You got it, dude!",
+  "Locked in, bro!",
   "Here we go!",
-  "On it!",
+  "On it, dude!",
   "Playing it now!",
 ];
 
@@ -105,12 +105,12 @@ export const jammingLines: string[] = [
 // ============================================================================
 
 export const bargeInLines: string[] = [
-  "Stopped! What's up?",
-  "Paused. Need something?",
-  "I'm listening",
+  "Stopped! What's up, dude?",
+  "Paused. Need something, bro?",
+  "I'm listening, dude",
   "What do you need?",
-  "Yeah?",
-  "What's up?",
+  "Yeah, bro?",
+  "What's up, dude?",
   "Paused",
 ];
 
@@ -119,13 +119,13 @@ export const bargeInLines: string[] = [
 // ============================================================================
 
 export const sessionEndLines: string[] = [
-  "Session ended. Catch you later!",
-  "Done for now!",
-  "Peace out!",
-  "Until next time!",
-  "Later!",
+  "Session ended. Catch you later, dude!",
+  "Done for now, bro!",
+  "Peace out, dude!",
+  "Until next time, bro!",
+  "Later, dude!",
   "See ya!",
-  "Good sesh!",
+  "Good sesh, bro!",
 ];
 
 // ============================================================================
@@ -133,11 +133,11 @@ export const sessionEndLines: string[] = [
 // ============================================================================
 
 export const candidateCalloutLines: string[] = [
-  "Here are your options",
-  "Check these out",
+  "Here are your options, dude",
+  "Check these out, bro",
   "Three grooves coming up",
-  "Pick one of these",
-  "Try these three",
+  "Pick one of these, dude",
+  "Try these three, bro",
 ];
 
 // ============================================================================
@@ -145,12 +145,15 @@ export const candidateCalloutLines: string[] = [
 // ============================================================================
 
 export const auditionCompleteLines: string[] = [
-  "Which one did you prefer?",
+  "Which one did you prefer, dude?",
   "What do you think? A, B, or C?",
-  "Pick your favorite",
+  "Pick your favorite, bro",
   "Which one should we go with?",
   "Want me to play them again?",
   "Let me know which one, or I can replay them",
+  "So dude, which one were you feeling?",
+  "I was feelin' it too bro, wanna try something else?",
+  "Alright, A, B, or C - what's it gonna be?",
 ];
 
 // ============================================================================
@@ -158,11 +161,11 @@ export const auditionCompleteLines: string[] = [
 // ============================================================================
 
 export const feedbackLines: string[] = [
-  "What do you think? Should we change it?",
-  "How's that feel? Need any adjustments?",
+  "What do you think, dude? Should we change it?",
+  "How's that feel, bro? Need any adjustments?",
   "What do you think? Want to tweak anything?",
-  "Feeling it? Or should we try something different?",
-  "Sound good? Let me know if you want to change it up",
+  "Feeling it? Or should we try something different, dude?",
+  "Sound good, bro? Let me know if you want to change it up",
 ];
 
 // ============================================================================
@@ -170,23 +173,23 @@ export const feedbackLines: string[] = [
 // ============================================================================
 
 export const clarifyBpmLines: string[] = [
-  "What tempo are we going for?",
-  "What BPM do you want?",
-  "How fast? Give me a tempo",
+  "What tempo are we going for, dude?",
+  "What BPM do you want, bro?",
+  "How fast? Give me a tempo, dude",
   "What speed? Like 100, 120?",
 ];
 
 export const clarifyPowerHandLines: string[] = [
-  "What's the power hand? Hi-hats, ride?",
-  "Hi-hats or ride cymbal?",
+  "What's the power hand, dude? Hi-hats, ride?",
+  "Hi-hats or ride cymbal, bro?",
   "What should I keep the groove on? Hats, ride?",
-  "What cymbal pattern? Hi-hats, ride, or something else?",
+  "What cymbal pattern, dude? Hi-hats, ride, or something else?",
 ];
 
 export const clarifyBothLines: string[] = [
-  "What tempo and what's the power hand? Like 120 BPM on the hi-hats?",
-  "Give me a tempo and cymbal. Like 100 BPM, ride cymbal?",
-  "What BPM and what cymbal? Like 120 on the hats?",
+  "What tempo and what's the power hand, dude? Like 120 BPM on the hi-hats?",
+  "Give me a tempo and cymbal, bro. Like 100 BPM, ride cymbal?",
+  "What BPM and what cymbal, dude? Like 120 on the hats?",
 ];
 
 // ============================================================================
@@ -194,17 +197,17 @@ export const clarifyBothLines: string[] = [
 // ============================================================================
 
 export const replayAllLines: string[] = [
-  "Playing all three again",
-  "Here they are again",
+  "Playing all three again, dude",
+  "Here they are again, bro",
   "One more time, all three",
-  "Replaying them for you",
+  "Replaying them for you, dude",
 ];
 
 export const replayOneLines: string[] = [
-  "Playing that one again",
-  "Here it is again",
+  "Playing that one again, dude",
+  "Here it is again, bro",
   "One more time",
-  "Replaying it",
+  "Replaying it for ya, dude",
 ];
 
 // ============================================================================
@@ -212,17 +215,17 @@ export const replayOneLines: string[] = [
 // ============================================================================
 
 export const tempoUpLines: string[] = [
-  "Speeding it up!",
-  "Going faster",
+  "Speeding it up, dude!",
+  "Going faster, bro",
   "Picking up the tempo",
-  "Alright, faster tempo",
+  "Alright dude, faster tempo",
 ];
 
 export const tempoDownLines: string[] = [
-  "Slowing it down",
-  "Taking it down a notch",
+  "Slowing it down, dude",
+  "Taking it down a notch, bro",
   "Dropping the tempo",
-  "Going slower",
+  "Going slower, dude",
 ];
 
 // ============================================================================
@@ -230,10 +233,22 @@ export const tempoDownLines: string[] = [
 // ============================================================================
 
 export const moreOptionsLines: string[] = [
-  "Let me find some more like that",
-  "Got it, pulling up more options",
-  "Finding similar grooves",
+  "Let me find some more like that, dude",
+  "Got it bro, pulling up more options",
+  "Finding similar grooves for ya",
   "More where that came from, coming up",
+];
+
+// ============================================================================
+// MORE OPTIONS INTRO RESPONSES (acknowledgement before playing new grooves)
+// ============================================================================
+
+export const moreOptionsIntroLines: string[] = [
+  "No problem dude, check these out",
+  "I feel you bro, let's try these",
+  "No bigs, let's try something new",
+  "Not feeling it? All good my dude",
+  "Oh bro, I feel you on that. Time to switch it up",
 ];
 
 // ============================================================================
@@ -260,6 +275,7 @@ export const responseBanks: Record<NarrationKind, string[]> = {
   tempoUp: tempoUpLines,
   tempoDown: tempoDownLines,
   moreOptions: moreOptionsLines,
+  moreOptionsIntro: moreOptionsIntroLines,
 };
 
 // ============================================================================

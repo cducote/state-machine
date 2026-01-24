@@ -30,6 +30,7 @@ import {
   tempoUpLines,
   tempoDownLines,
   moreOptionsLines,
+  moreOptionsIntroLines,
 } from '../voice/responseBank';
 import { parseVoiceCommand, applyDefaults } from '../database/grooveParser';
 import type { GrooveFilter } from '../database/types';
@@ -152,6 +153,8 @@ export const setTempoDownLine = createLineAction(() => pickRandom(tempoDownLines
 
 export const setMoreOptionsLine = createLineAction(() => pickRandom(moreOptionsLines));
 
+export const setMoreOptionsIntroLine = createLineAction(() => pickRandom(moreOptionsIntroLines));
+
 export const clearAnimalLine = assign({
   animalLine: '',
 });
@@ -231,6 +234,15 @@ export const storeRequestPrompt = assign({
   requestPrompt: ({ event }: { event: AnimalEvent }) => {
     if (event.type === 'SUBMIT_REQUEST') return event.prompt;
     return null;
+  },
+  userChatHistory: ({ context, event }: { context: AnimalContext; event: AnimalEvent }) => {
+    if (event.type === 'SUBMIT_REQUEST') {
+      return addToChatHistory(context.userChatHistory, {
+        text: event.prompt,
+        timestamp: Date.now(),
+      });
+    }
+    return context.userChatHistory;
   },
 });
 
@@ -404,6 +416,38 @@ export const decreaseSessionTempo = assign({
   },
 });
 
+// Respond with current tempo - sets Animal's line
+export const respondWithCurrentTempo = assign({
+  animalLine: ({ context }: { context: AnimalContext }): string => {
+    // If no groove request has been made yet, tempo isn't really "set"
+    if (!context.requestPrompt && !context.candidates) {
+      console.log('[Action] respondWithCurrentTempo: no tempo set yet');
+      return "We haven't set one yet dude, let's pull some grooves first";
+    }
+    const tempo = context.sessionTempo || context.tempoBpm || 120;
+    console.log(`[Action] respondWithCurrentTempo: ${tempo}`);
+    return `${tempo}, dude`;
+  },
+});
+
+// Set specific tempo from SET_TEMPO event
+export const setSpecificTempo = assign({
+  sessionTempo: ({ event }: any): number => {
+    if ('bpm' in event && typeof event.bpm === 'number') {
+      const bpm = Math.max(40, Math.min(300, event.bpm));
+      console.log(`[Action] setSpecificTempo: ${bpm}`);
+      return bpm;
+    }
+    return 120;
+  },
+  animalLine: ({ event }: any): string => {
+    if ('bpm' in event && typeof event.bpm === 'number') {
+      return `${event.bpm}, got it`;
+    }
+    return '';
+  },
+});
+
 // ============================================================================
 // REPLAY ACTIONS
 // ============================================================================
@@ -436,6 +480,36 @@ export const excludeCurrentCandidates = assign({
 
 export const clearExcludedGrooves = assign({
   excludedGrooveIds: [] as number[],
+});
+
+// Set base groove for "more like" search - uses the selected groove's characteristics
+export const setMoreLikeGroove = assign({
+  selectedGroove: ({ event }: { event: AnimalEvent }): GrooveId | null => {
+    if (event.type === 'MORE_LIKE_GROOVE') return event.groove;
+    return null;
+  },
+  // Update requestPrompt to search for grooves similar to the selected one
+  requestPrompt: ({ context, event }: { context: AnimalContext; event: AnimalEvent }): string => {
+    if (event.type !== 'MORE_LIKE_GROOVE') return context.requestPrompt || '';
+
+    // Get the candidate info from searchLog
+    if (context.searchLog && context.searchLog.candidates) {
+      const candidate = context.searchLog.candidates.find(c => c.id === event.groove);
+      if (candidate) {
+        // Build a new request prompt based on the selected groove's characteristics
+        // Keep the same BPM, power hand, and style from the original search
+        const filter = context.searchLog.filter;
+        const parts: string[] = [];
+        if (filter?.bpm) parts.push(`${filter.bpm} BPM`);
+        if (filter?.powerHand) parts.push(filter.powerHand);
+        if (filter?.genre) parts.push(filter.genre);
+        if (filter?.playStyle) parts.push(filter.playStyle);
+        if (filter?.partType) parts.push(filter.partType);
+        return parts.join(' ') || context.requestPrompt || '';
+      }
+    }
+    return context.requestPrompt || '';
+  },
 });
 
 // ============================================================================
@@ -530,6 +604,141 @@ export const clearPreloadedSearches = assign({
 });
 
 // ============================================================================
+// LOGIC PRO ACTIONS
+// ============================================================================
+
+export const setLoadingLogicProLine = createLineAction(() =>
+  'Loading grooves into Logic Pro...'
+);
+
+export const setLogicProGroovesLoaded = assign({
+  logicPro: ({ context }: { context: AnimalContext }) => ({
+    ...(context.logicPro || {
+      isConnected: true,
+      isPlaying: false,
+      currentBar: 1,
+      currentBeat: 1,
+      tempo: context.tempoBpm,
+      loadedGrooves: { A: null, B: null, C: null },
+    }),
+    isConnected: true,
+    loadedGrooves: {
+      A: context.candidates?.[0]?.localPath || null,
+      B: context.candidates?.[1]?.localPath || null,
+      C: context.candidates?.[2]?.localPath || null,
+    },
+  }),
+  logicProError: null,
+});
+
+export const storeLogicProError = assign({
+  logicProError: ({ event }: any): string => {
+    if ('error' in event) {
+      return event.error?.message || event.error?.toString() || 'Logic Pro error';
+    }
+    return 'Unknown Logic Pro error';
+  },
+});
+
+export const clearLogicProError = assign({
+  logicProError: null,
+});
+
+export const setLogicProConnected = assign({
+  logicPro: ({ context }: { context: AnimalContext }) => ({
+    ...(context.logicPro || {
+      isPlaying: false,
+      currentBar: 1,
+      currentBeat: 1,
+      tempo: context.tempoBpm,
+      loadedGrooves: { A: null, B: null, C: null },
+    }),
+    isConnected: true,
+  }),
+  logicProError: null,
+});
+
+export const setLogicProDisconnected = assign({
+  logicPro: ({ context }: { context: AnimalContext }) => ({
+    ...(context.logicPro || {
+      isPlaying: false,
+      currentBar: 1,
+      currentBeat: 1,
+      tempo: context.tempoBpm,
+      loadedGrooves: { A: null, B: null, C: null },
+    }),
+    isConnected: false,
+  }),
+});
+
+// ============================================================================
+// VIRTUAL MIDI ACTIONS
+// ============================================================================
+
+// Silent action - no TTS, just log
+export const setLoadingVirtualMidiLine = assign({
+  // Don't set animalLine - we don't want TTS for this
+});
+
+export const setVirtualMidiConnected = assign({
+  virtualMidi: ({ context }: { context: AnimalContext }) => ({
+    ...context.virtualMidi,
+    isConnected: true,
+    error: null,
+  }),
+});
+
+export const setVirtualMidiLoaded = assign({
+  virtualMidi: ({ context }: { context: AnimalContext }) => ({
+    ...context.virtualMidi,
+    isConnected: true,
+    loadedGrooves: {
+      A: context.candidates?.[0]?.localPath || null,
+      B: context.candidates?.[1]?.localPath || null,
+      C: context.candidates?.[2]?.localPath || null,
+    },
+    error: null,
+  }),
+});
+
+export const storeVirtualMidiError = assign({
+  virtualMidi: ({ context, event }: { context: AnimalContext; event: any }) => ({
+    ...context.virtualMidi,
+    error: event.error?.message || event.error?.toString() || 'Virtual MIDI error',
+  }),
+});
+
+export const clearVirtualMidiError = assign({
+  virtualMidi: ({ context }: { context: AnimalContext }) => ({
+    ...context.virtualMidi,
+    error: null,
+  }),
+});
+
+export const updateVirtualMidiBpm = assign({
+  virtualMidi: ({ context, event }: { context: AnimalContext; event: any }) => ({
+    ...context.virtualMidi,
+    bpm: event.bpm || context.sessionTempo,
+  }),
+});
+
+export const setVirtualMidiPlaying = assign({
+  virtualMidi: ({ context }: { context: AnimalContext }) => ({
+    ...context.virtualMidi,
+    isPlaying: true,
+  }),
+});
+
+export const setVirtualMidiStopped = assign({
+  virtualMidi: ({ context }: { context: AnimalContext }) => ({
+    ...context.virtualMidi,
+    isPlaying: false,
+    currentBar: 0,
+    currentBeat: 0,
+  }),
+});
+
+// ============================================================================
 // ERROR HANDLING ACTIONS
 // ============================================================================
 
@@ -577,6 +786,7 @@ export const actions: Record<string, any> = {
   setTempoUpLine,
   setTempoDownLine,
   setMoreOptionsLine,
+  setMoreOptionsIntroLine,
   clearAnimalLine,
   setNarrationLine,
 
@@ -605,6 +815,8 @@ export const actions: Record<string, any> = {
   setSessionTempoFromGroove,
   increaseSessionTempo,
   decreaseSessionTempo,
+  respondWithCurrentTempo,
+  setSpecificTempo,
 
   // Replay
   setReplayGroove,
@@ -613,6 +825,9 @@ export const actions: Record<string, any> = {
   // Exclusion
   excludeCurrentCandidates,
   clearExcludedGrooves,
+
+  // More Like
+  setMoreLikeGroove,
 
   // BPM Search Adjustment
   increaseSearchBpm,
@@ -636,6 +851,24 @@ export const actions: Record<string, any> = {
 
   // Error
   storeError,
+
+  // Logic Pro
+  setLoadingLogicProLine,
+  setLogicProGroovesLoaded,
+  storeLogicProError,
+  clearLogicProError,
+  setLogicProConnected,
+  setLogicProDisconnected,
+
+  // Virtual MIDI
+  setLoadingVirtualMidiLine,
+  setVirtualMidiConnected,
+  setVirtualMidiLoaded,
+  storeVirtualMidiError,
+  clearVirtualMidiError,
+  updateVirtualMidiBpm,
+  setVirtualMidiPlaying,
+  setVirtualMidiStopped,
 
   // Logging
   logEntry,

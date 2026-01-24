@@ -1,31 +1,251 @@
 /* ============================================================================
-   AnimalAI Voice-Flow - Cosmic Recording Studio
+   AnimalAI Voice-Flow - Design System 2.0
+   "Where Music Meets the Cosmos"
+   ============================================================================
+
+   Design Philosophy:
+   - Layered depth with tinted glass backgrounds
+   - State-aware colors that reflect meaning
+   - Warm, readable palette (no pure blacks)
+   - Premium feel accessible to indie artists
+   - Minimal UI with purposeful motion
    ============================================================================ */
+
+:root {
+  /* ==========================================================================
+     BASE PALETTE - Warmer, More Readable
+     ========================================================================== */
+
+  /* Backgrounds - Tinted blues, not pure black */
+  --bg-void: #0a0d14;           /* Deepest - midnight with blue tint */
+  --bg-deep: #0f1319;           /* Deep panels */
+  --bg-base: #161b24;           /* Main surfaces */
+  --bg-elevated: #1e2433;       /* Cards, elevated panels */
+  --bg-surface: #262d3d;        /* Interactive surfaces */
+  --bg-raised: #2e3647;         /* Hover states */
+
+  /* Glass Backgrounds - Tinted transparency */
+  --glass-dark: rgba(15, 19, 25, 0.85);
+  --glass-medium: rgba(30, 36, 51, 0.75);
+  --glass-light: rgba(38, 45, 61, 0.65);
+  --glass-blur: 12px;
+
+  /* Borders - Subtle definition */
+  --border-subtle: #1e2433;
+  --border-default: #2a3142;
+  --border-strong: #3d4659;
+  --border-focus: #4a5568;
+
+  /* Text - Warm off-whites */
+  --text-primary: #f0f2f5;
+  --text-body: #d4d8e0;
+  --text-secondary: #9ca3b4;
+  --text-muted: #6b7280;
+  --text-subtle: #4a5263;
+  --text-ghost: #363d4d;
+
+  /* ==========================================================================
+     STATE COLORS - Each state has a color reflecting its meaning
+     ========================================================================== */
+
+  /* Idle States - Calm, ready, receptive */
+  --state-idle-armed: #64748b;        /* Slate - dormant but ready */
+  --state-idle-armed-glow: rgba(100, 116, 139, 0.3);
+  --state-idle-listening: #06b6d4;    /* Cyan - attentive, receptive */
+  --state-idle-listening-glow: rgba(6, 182, 212, 0.4);
+
+  /* Speaking States - Communication active */
+  --state-speaking-wake: #f59e0b;     /* Amber - warm greeting */
+  --state-speaking-wake-glow: rgba(245, 158, 11, 0.4);
+  --state-speaking-vibe: #a78bfa;     /* Violet - creative inquiry */
+  --state-speaking-vibe-glow: rgba(167, 139, 250, 0.4);
+
+  /* Session Active States - Core workflow */
+  --state-waiting: #94a3b8;           /* Cool gray - expectant */
+  --state-waiting-glow: rgba(148, 163, 184, 0.3);
+  --state-clarifying: #fb923c;        /* Orange - helpful, patient */
+  --state-clarifying-glow: rgba(251, 146, 60, 0.4);
+  --state-searching: #3b82f6;         /* Blue - processing, exploring */
+  --state-searching-glow: rgba(59, 130, 246, 0.4);
+
+  /* Audition States - Creative exploration */
+  --state-auditioning: #8b5cf6;       /* Purple - exploratory, dynamic */
+  --state-auditioning-glow: rgba(139, 92, 246, 0.5);
+  --state-unsure: #7c3aed;            /* Indigo - contemplative */
+  --state-unsure-glow: rgba(124, 58, 237, 0.4);
+
+  /* Playback States - In the zone */
+  --state-jamming: #10b981;           /* Emerald - vibrant, in-flow */
+  --state-jamming-glow: rgba(16, 185, 129, 0.5);
+  --state-feedback: #14b8a6;          /* Teal - reflective, conversational */
+  --state-feedback-glow: rgba(20, 184, 166, 0.4);
+
+  /* System States */
+  --state-error: #f97316;             /* Orange - warm warning, not aggressive */
+  --state-error-glow: rgba(249, 115, 22, 0.4);
+  --state-success: #22c55e;           /* Green - confirmation */
+  --state-success-glow: rgba(34, 197, 94, 0.4);
+
+  /* ==========================================================================
+     SIGNAL COLORS - Semantic UI elements
+     ========================================================================== */
+
+  --signal-green: #4ade80;      /* User actions, success, VU peak */
+  --signal-blue: #60a5fa;       /* AI response, information */
+  --signal-red: #ef4444;        /* Recording, ON AIR, stop */
+  --signal-amber: #fbbf24;      /* Warning, pending */
+  --signal-purple: #c084fc;     /* Selection, audition, creative */
+  --signal-cyan: #22d3ee;       /* Feedback, secondary action */
+  --signal-orange: #fb923c;     /* Clarification, attention */
+
+  /* ==========================================================================
+     SPACING & SIZING
+     ========================================================================== */
+
+  --space-xs: 0.25rem;    /* 4px */
+  --space-sm: 0.5rem;     /* 8px */
+  --space-md: 0.75rem;    /* 12px */
+  --space-lg: 1rem;       /* 16px */
+  --space-xl: 1.25rem;    /* 20px */
+  --space-2xl: 1.5rem;    /* 24px */
+  --space-3xl: 2rem;      /* 32px */
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-pill: 20px;
+  --radius-full: 50%;
+
+  /* ==========================================================================
+     TYPOGRAPHY
+     ========================================================================== */
+
+  --font-mono: 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  --text-2xs: 0.625rem;   /* 10px */
+  --text-xs: 0.6875rem;   /* 11px */
+  --text-sm: 0.75rem;     /* 12px */
+  --text-base: 0.8125rem; /* 13px */
+  --text-md: 0.875rem;    /* 14px */
+  --text-lg: 1rem;        /* 16px */
+  --text-xl: 1.125rem;    /* 18px */
+  --text-2xl: 1.25rem;    /* 20px */
+
+  /* ==========================================================================
+     ANIMATIONS & TRANSITIONS
+     ========================================================================== */
+
+  --transition-fast: 150ms ease;
+  --transition-base: 200ms ease;
+  --transition-smooth: 300ms ease-out;
+  --transition-slow: 400ms ease-out;
+
+  /* Tempo-synced animation (default 120 BPM = 500ms per beat) */
+  --beat-duration: 500ms;
+  --half-beat: 250ms;
+  --quarter-beat: 125ms;
+}
+
+/* ==========================================================================
+   GLOBAL STYLES
+   ========================================================================== */
 
 * {
   box-sizing: border-box;
 }
 
-.app {
-  min-height: 100vh;
+html, body {
+  margin: 0;
   padding: 0;
-  background: #030305;
-  color: #d1d5db;
-  font-family: 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  overflow: hidden;
+  height: 100vh;
+}
+
+.app {
+  height: 100vh;
+  overflow: hidden;
+  padding: 0;
+  background: var(--bg-void);
+  color: var(--text-body);
+  font-family: var(--font-mono);
+}
+
+/* State-aware app background glow */
+.app[data-state="idleArmed"] {
+  --current-state-color: var(--state-idle-armed);
+  --current-state-glow: var(--state-idle-armed-glow);
+}
+
+.app[data-state="idleListening"] {
+  --current-state-color: var(--state-idle-listening);
+  --current-state-glow: var(--state-idle-listening-glow);
+}
+
+.app[data-state="speaking"] {
+  --current-state-color: var(--state-speaking-wake);
+  --current-state-glow: var(--state-speaking-wake-glow);
+}
+
+.app[data-state="waitingForRequest"] {
+  --current-state-color: var(--state-waiting);
+  --current-state-glow: var(--state-waiting-glow);
+}
+
+.app[data-state="clarifying"] {
+  --current-state-color: var(--state-clarifying);
+  --current-state-glow: var(--state-clarifying-glow);
+}
+
+.app[data-state="lookingUpGrooves"] {
+  --current-state-color: var(--state-searching);
+  --current-state-glow: var(--state-searching-glow);
+}
+
+.app[data-state="auditioning"],
+.app[data-state="announceAudition"] {
+  --current-state-color: var(--state-auditioning);
+  --current-state-glow: var(--state-auditioning-glow);
+}
+
+.app[data-state="unsureSelection"] {
+  --current-state-color: var(--state-unsure);
+  --current-state-glow: var(--state-unsure-glow);
+}
+
+.app[data-state="jamming"],
+.app[data-state="replayingOne"] {
+  --current-state-color: var(--state-jamming);
+  --current-state-glow: var(--state-jamming-glow);
+}
+
+.app[data-state="feedback"] {
+  --current-state-color: var(--state-feedback);
+  --current-state-glow: var(--state-feedback-glow);
+}
+
+.app[data-state="error"] {
+  --current-state-color: var(--state-error);
+  --current-state-glow: var(--state-error-glow);
 }
 
 /* ============================================================================
-   HEADER - Studio Console Style
+   HEADER - Studio Console Style with State Glow
    ============================================================================ */
 
 .app-header {
   text-align: center;
-  padding: 1rem 1.5rem;
-  background: linear-gradient(180deg, #0c0d12 0%, #08090c 100%);
-  border-bottom: 1px solid #1a1b22;
+  padding: var(--space-lg) var(--space-2xl);
+  background: var(--glass-dark);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-bottom: 1px solid var(--border-subtle);
   position: relative;
+  transition: border-color var(--transition-smooth);
 }
 
+/* State-aware accent line */
 .app-header::before {
   content: '';
   position: absolute;
@@ -33,96 +253,108 @@
   left: 50%;
   transform: translateX(-50%);
   width: 200px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(74, 222, 128, 0.3), transparent);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--current-state-color, var(--signal-green)), transparent);
+  opacity: 0.6;
+  transition: all var(--transition-smooth);
 }
 
 .app-header h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
   font-weight: 600;
-  color: #f9fafb;
+  color: var(--text-primary);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .app-header .subtitle {
-  margin: 0.5rem 0 0;
-  font-size: 0.65rem;
-  color: #4b5563;
+  margin: var(--space-sm) 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 /* ============================================================================
-   MAIN 3-COLUMN LAYOUT - Dev View (Cosmic Studio Style)
+   MAIN 3-COLUMN LAYOUT - Dev View (Glass Morphism Style)
    ============================================================================ */
 
 .main-grid.three-column {
   display: grid;
   grid-template-columns: 320px 1fr 320px;
-  gap: 1rem;
+  gap: var(--space-lg);
   height: calc(100vh - 100px);
   max-width: 100%;
   margin: 0;
-  padding: 1rem;
+  padding: var(--space-lg);
 }
 
-/* Side Columns - Input (left) and Log (right) */
+/* Side Columns - Input (left) and Log (right) with Glass Effect */
 .input-column,
 .log-column {
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #08090c 0%, #050507 100%);
-  border: 1px solid #1a1b22;
-  border-radius: 8px;
+  background: var(--glass-dark);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
   overflow: hidden;
+  transition: border-color var(--transition-smooth), box-shadow var(--transition-smooth);
+}
+
+/* Subtle glow on columns based on state */
+.input-column:hover,
+.log-column:hover {
+  border-color: var(--border-default);
 }
 
 .column-header {
-  padding: 0.75rem 1rem;
-  background: linear-gradient(180deg, #0c0d12 0%, #08090c 100%);
-  border-bottom: 1px solid #1a1b22;
-  font-size: 0.65rem;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--glass-medium);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: #4b5563;
+  color: var(--text-muted);
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-sm);
 }
 
 .column-header::before {
   content: '';
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  transition: all var(--transition-base);
 }
 
 .input-column .column-header {
-  color: #4ade80;
+  color: var(--signal-green);
 }
 
 .input-column .column-header::before {
-  background: #4ade80;
-  box-shadow: 0 0 6px rgba(74, 222, 128, 0.5);
+  background: var(--signal-green);
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
 }
 
 .log-column .column-header {
-  color: #60a5fa;
+  color: var(--signal-blue);
 }
 
 .log-column .column-header::before {
-  background: #60a5fa;
-  box-shadow: 0 0 6px rgba(96, 165, 250, 0.5);
+  background: var(--signal-blue);
+  box-shadow: 0 0 8px rgba(96, 165, 250, 0.5);
 }
 
 .input-column > *:not(.column-header) {
   margin: 0;
   border-radius: 0;
   border: none;
-  border-bottom: 1px solid #1a1b22;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .input-column > *:last-child {
@@ -135,16 +367,16 @@
 .center-column {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-md);
   overflow-y: auto;
-  padding-right: 0.5rem;
+  padding-right: var(--space-sm);
 }
 
 /* Widget Grid - State and Playback side by side */
 .widget-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  gap: var(--space-md);
 }
 
 /* Responsive - collapse to 2 columns then 1 */
@@ -187,17 +419,24 @@
   }
 }
 
-/* Panel Base - Cosmic Studio Style */
+/* Panel Base - Glass Morphism Style */
 .panel {
-  background: linear-gradient(135deg, #0c0d12 0%, #08090c 100%);
-  border: 1px solid #1a1b22;
-  border-radius: 6px;
-  padding: 1rem;
+  background: var(--glass-dark);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-lg);
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.panel:hover {
+  border-color: var(--border-default);
 }
 
 .panel h2 {
-  margin: 0 0 0.75rem;
-  font-size: 0.7rem;
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-sm);
   color: #6b7280;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -658,7 +897,7 @@
   margin-top: 0.2rem;
 }
 
-/* Voice Log - In side column */
+/* Voice Log - In side column with Glass Background */
 .voice-log {
   flex: 1;
   display: flex;
@@ -675,16 +914,23 @@
 .log-entries {
   flex: 1;
   overflow-y: auto;
-  font-size: 0.65rem;
-  background: #030305;
-  padding: 0.75rem;
+  font-size: var(--text-xs);
+  background: var(--glass-dark);
+  backdrop-filter: blur(calc(var(--glass-blur) / 2));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) / 2));
+  padding: var(--space-md);
 }
 
 .log-entry {
   display: flex;
-  gap: 0.5rem;
-  padding: 0.3rem 0;
-  border-bottom: 1px solid #1a1b22;
+  gap: var(--space-sm);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background var(--transition-fast);
+}
+
+.log-entry:hover {
+  background: rgba(255, 255, 255, 0.02);
 }
 
 .log-entry:last-child {
@@ -692,9 +938,9 @@
 }
 
 .log-time {
-  color: #2a2d3a;
+  color: var(--text-ghost);
   font-family: inherit;
-  font-size: 0.55rem;
+  font-size: var(--text-2xs);
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -705,15 +951,15 @@
 
 /* Log types - Signal Colors */
 .log-utterance .log-message {
-  color: #60a5fa;
+  color: var(--signal-blue);
 }
 
 .log-intent .log-message {
-  color: #c084fc;
+  color: var(--signal-purple);
 }
 
 .log-event .log-message {
-  color: #4ade80;
+  color: var(--signal-green);
 }
 
 .log-blocked .log-message {
@@ -721,12 +967,12 @@
 }
 
 .log-animal .log-message {
-  color: #fbbf24;
+  color: var(--signal-amber);
   font-style: italic;
 }
 
 .log-system .log-message {
-  color: #4b5563;
+  color: var(--text-muted);
 }
 
 /* Scrollbar styling - Minimal & Refined */
@@ -1042,37 +1288,37 @@
 }
 
 .tab-button {
-  padding: 0.5rem 1.25rem;
+  padding: var(--space-sm) var(--space-xl);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 6px;
-  color: #4b5563;
-  font-size: 0.75rem;
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
   font-weight: 500;
   letter-spacing: 0.05em;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all var(--transition-base);
 }
 
 .tab-button:hover {
-  color: #9ca3af;
+  color: var(--text-secondary);
 }
 
 .tab-button.active {
-  background: linear-gradient(135deg, #0d1a12 0%, #0a1510 100%);
-  border-color: rgba(74, 222, 128, 0.3);
-  color: #4ade80;
-  box-shadow: 0 0 12px rgba(74, 222, 128, 0.1);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(16, 185, 129, 0.05) 100%);
+  border-color: rgba(16, 185, 129, 0.3);
+  color: var(--state-jamming);
+  box-shadow: 0 0 15px rgba(16, 185, 129, 0.15);
 }
 
 /* ============================================================================
-   PRODUCTION VIEW - Cosmic Recording Studio
+   PRODUCTION VIEW - Glass Morphism Studio
    ============================================================================ */
 
 .production-view {
   width: 100%;
   height: calc(100vh - 120px);
-  background: #030305;
+  background: var(--bg-void);
 }
 
 .production-grid {
@@ -1082,10 +1328,12 @@
   gap: 0;
 }
 
-/* LEFT PANEL - Command Channel */
+/* LEFT PANEL - Command Channel (Glass) */
 .production-left {
-  background: linear-gradient(180deg, #08090c 0%, #050507 100%);
-  border-right: 1px solid #1a1b22;
+  background: var(--glass-dark);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
 }
@@ -1095,26 +1343,26 @@
    ============================================================================ */
 
 .voice-input-section {
-  padding: 1.25rem;
-  background: linear-gradient(180deg, #0c0d12 0%, #08090c 100%);
-  border-bottom: 1px solid #1a1b22;
+  padding: var(--space-xl);
+  background: var(--glass-medium);
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-lg);
 }
 
 .studio-mic-btn {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.875rem 1.25rem;
-  background: linear-gradient(135deg, #0d0e14 0%, #0a0b10 100%);
-  border: 1px solid #2a2d3a;
-  border-radius: 8px;
-  color: #6b7280;
+  gap: var(--space-lg);
+  padding: var(--space-md) var(--space-xl);
+  background: var(--glass-medium);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--transition-base);
   width: 100%;
   position: relative;
   overflow: hidden;
@@ -1126,25 +1374,25 @@
   inset: 0;
   background: linear-gradient(135deg, rgba(239, 68, 68, 0.05) 0%, transparent 50%);
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity var(--transition-base);
 }
 
 .studio-mic-btn:hover {
-  border-color: #3f4354;
-  background: linear-gradient(135deg, #0f1016 0%, #0c0d12 100%);
+  border-color: var(--border-strong);
+  background: var(--glass-light);
 }
 
 .studio-mic-btn:hover::before {
   opacity: 1;
 }
 
-/* ON AIR State */
+/* ON AIR State - Keep the signature red glow (user loves this) */
 .studio-mic-btn.on-air {
-  border-color: #ef4444;
-  background: linear-gradient(135deg, #1a0a0a 0%, #120808 100%);
-  color: #ef4444;
+  border-color: var(--signal-red);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(239, 68, 68, 0.05) 100%);
+  color: var(--signal-red);
   box-shadow:
-    0 0 20px rgba(239, 68, 68, 0.15),
+    0 0 25px rgba(239, 68, 68, 0.2),
     inset 0 0 20px rgba(239, 68, 68, 0.05);
 }
 
@@ -1167,13 +1415,14 @@
 .mic-ring {
   position: absolute;
   inset: 0;
-  border: 2px solid #2a2d3a;
-  border-radius: 50%;
-  transition: all 0.2s;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-full);
+  transition: all var(--transition-base);
 }
 
+/* PRESERVE: The user explicitly said these animations are PERFECT */
 .studio-mic-btn.on-air .mic-ring {
-  border-color: #ef4444;
+  border-color: var(--signal-red);
   animation: mic-pulse 1.2s ease-in-out infinite;
 }
 
@@ -1301,37 +1550,39 @@
 }
 
 .chat-header {
-  padding: 1rem 1.25rem;
-  background: linear-gradient(180deg, #0c0d12 0%, #08090c 100%);
-  border-bottom: 1px solid #1a1b22;
+  padding: var(--space-lg) var(--space-xl);
+  background: var(--glass-medium);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .chat-header h3 {
   margin: 0;
-  font-size: 0.7rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: #4ade80;
+  color: var(--signal-green);
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-sm);
 }
 
 .chat-header h3::before {
   content: '';
   width: 6px;
   height: 6px;
-  background: #4ade80;
-  border-radius: 50%;
+  background: var(--signal-green);
+  border-radius: var(--radius-full);
   box-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
 }
 
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 1rem 1.25rem;
-  background: #030305;
+  padding: var(--space-lg) var(--space-xl);
+  background: var(--glass-dark);
+  backdrop-filter: blur(calc(var(--glass-blur) / 2));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) / 2));
 }
 
 .chat-messages .empty-state {
@@ -1340,19 +1591,19 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #3f4354;
+  color: var(--text-ghost);
   text-align: center;
-  gap: 0.5rem;
+  gap: var(--space-sm);
 }
 
 .chat-messages .empty-state p {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--text-md);
 }
 
 .chat-messages .empty-state .hint {
-  font-size: 0.7rem;
-  color: #2a2d3a;
+  font-size: var(--text-sm);
+  color: var(--text-ghost);
 }
 
 .chat-message {
@@ -1378,71 +1629,71 @@
 }
 
 .message-content {
-  padding: 0.75rem 1rem;
-  background: linear-gradient(135deg, #0d0e14 0%, #0a0b10 100%);
-  border-left: 2px solid #4ade80;
-  border-radius: 0 6px 6px 0;
-  color: #d1d5db;
-  font-size: 0.85rem;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--glass-medium);
+  border-left: 2px solid var(--signal-green);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  color: var(--text-body);
+  font-size: var(--text-md);
   line-height: 1.5;
   max-width: 100%;
   word-wrap: break-word;
 }
 
 .message-timestamp {
-  font-size: 0.6rem;
-  color: #3f4354;
-  margin-top: 0.25rem;
-  margin-left: 0.75rem;
+  font-size: var(--text-2xs);
+  color: var(--text-ghost);
+  margin-top: var(--space-xs);
+  margin-left: var(--space-md);
   font-variant-numeric: tabular-nums;
 }
 
 /* Chat Input */
 .chat-input-form {
   display: flex;
-  gap: 0.5rem;
-  padding: 1rem 1.25rem;
-  background: linear-gradient(180deg, #08090c 0%, #050507 100%);
-  border-top: 1px solid #1a1b22;
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-xl);
+  background: var(--glass-medium);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .chat-input {
   flex: 1;
-  padding: 0.75rem 1rem;
-  background: #0a0b10;
-  border: 1px solid #2a2d3a;
-  border-radius: 6px;
-  color: #d1d5db;
-  font-size: 0.85rem;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--bg-deep);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-body);
+  font-size: var(--text-md);
   font-family: inherit;
-  transition: all 0.2s;
+  transition: all var(--transition-base);
 }
 
 .chat-input::placeholder {
-  color: #3f4354;
+  color: var(--text-ghost);
 }
 
 .chat-input:focus {
   outline: none;
-  border-color: #4ade80;
-  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.1);
+  border-color: var(--signal-green);
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
 }
 
 .chat-submit-btn {
-  padding: 0.75rem 1.25rem;
-  background: linear-gradient(135deg, #0d1a12 0%, #0a1510 100%);
-  border: 1px solid #4ade80;
-  border-radius: 6px;
-  color: #4ade80;
-  font-size: 0.8rem;
+  padding: var(--space-md) var(--space-xl);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(16, 185, 129, 0.05) 100%);
+  border: 1px solid var(--signal-green);
+  border-radius: var(--radius-md);
+  color: var(--signal-green);
+  font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all var(--transition-base);
 }
 
 .chat-submit-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #142e1c 0%, #0f241a 100%);
-  box-shadow: 0 0 15px rgba(74, 222, 128, 0.2);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(16, 185, 129, 0.1) 100%);
+  box-shadow: 0 0 15px rgba(74, 222, 128, 0.25);
 }
 
 .chat-submit-btn:disabled {
@@ -1451,13 +1702,29 @@
 }
 
 /* ============================================================================
-   CENTER PANEL - Nebula + Overlay
+   CENTER PANEL - Nebula + State-Aware Glow Overlay
    ============================================================================ */
 
 .production-center {
-  background: #000;
+  background: var(--bg-void);
   position: relative;
   overflow: hidden;
+}
+
+/* State-aware ambient glow behind nebula */
+.production-center::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    var(--current-state-glow, rgba(100, 116, 139, 0.1)) 0%,
+    transparent 70%
+  );
+  opacity: 0.8;
+  transition: all var(--transition-slow);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .center-overlay {
@@ -1467,41 +1734,49 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 1.5rem;
+  padding: var(--space-2xl);
+  z-index: 2;
 }
 
+/* State-aware speaking indicator */
 .speaking-indicator {
   align-self: center;
-  padding: 0.5rem 1rem;
-  background: rgba(96, 165, 250, 0.1);
-  border: 1px solid rgba(96, 165, 250, 0.2);
-  border-radius: 20px;
-  color: #60a5fa;
-  font-size: 0.7rem;
+  padding: var(--space-sm) var(--space-lg);
+  background: var(--glass-light);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--current-state-color, var(--signal-blue));
+  border-radius: var(--radius-pill);
+  color: var(--current-state-color, var(--signal-blue));
+  font-size: var(--text-sm);
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   animation: speaking-pulse 2s ease-in-out infinite;
+  box-shadow: 0 0 20px var(--current-state-glow, rgba(96, 165, 250, 0.2));
+  transition: border-color var(--transition-base), color var(--transition-base);
 }
 
 @keyframes speaking-pulse {
   0%, 100% {
     opacity: 1;
-    box-shadow: 0 0 15px rgba(96, 165, 250, 0.2);
+    transform: scale(1);
   }
   50% {
-    opacity: 0.7;
-    box-shadow: 0 0 25px rgba(96, 165, 250, 0.3);
+    opacity: 0.85;
+    transform: scale(1.02);
   }
 }
 
 /* ============================================================================
-   RIGHT PANEL - Animal Response Feed
+   RIGHT PANEL - Animal Response Feed (Glass Morphism)
    ============================================================================ */
 
 .production-right {
-  background: linear-gradient(180deg, #08090c 0%, #050507 100%);
-  border-left: 1px solid #1a1b22;
+  background: var(--glass-dark);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border-left: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
 }
@@ -1513,37 +1788,46 @@
 }
 
 .feed-header {
-  padding: 1rem 1.25rem;
-  background: linear-gradient(180deg, #0c0d12 0%, #08090c 100%);
-  border-bottom: 1px solid #1a1b22;
+  padding: var(--space-lg) var(--space-xl);
+  background: var(--glass-medium);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .feed-header h3 {
   margin: 0;
-  font-size: 0.7rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: #60a5fa;
+  color: var(--signal-blue);
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-sm);
 }
 
+/* Hide the static dot when speaking dot is shown */
 .feed-header h3::before {
   content: '';
   width: 6px;
   height: 6px;
-  background: #60a5fa;
-  border-radius: 50%;
-  box-shadow: 0 0 8px rgba(96, 165, 250, 0.5);
+  background: var(--current-state-color, var(--signal-blue));
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 8px var(--current-state-glow, rgba(96, 165, 250, 0.5));
+  transition: all var(--transition-base);
+}
+
+/* State-aware speaking indicator dot */
+.speaking-dot {
+  color: var(--current-state-color, var(--signal-blue));
+  margin-right: var(--space-xs);
+  font-size: 0.8em;
 }
 
 .feed-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 1rem 1.25rem;
-  background: #030305;
+  padding: var(--space-lg) var(--space-xl);
+  background: var(--glass-dark);
 }
 
 .feed-messages .empty-state {
@@ -1552,31 +1836,42 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #3f4354;
+  color: var(--text-ghost);
   text-align: center;
 }
 
 .feed-message {
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-lg);
   animation: message-slide-in 0.3s ease-out;
 }
 
 .feed-message .message-content {
-  padding: 0.75rem 1rem;
-  background: linear-gradient(135deg, #0d0e14 0%, #0a0b10 100%);
-  border-left: 2px solid #60a5fa;
-  border-radius: 0 6px 6px 0;
-  color: #d1d5db;
-  font-size: 0.8rem;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--glass-medium);
+  border-left: 2px solid var(--current-state-color, var(--signal-blue));
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  color: var(--text-body);
+  font-size: var(--text-base);
   line-height: 1.5;
   font-style: italic;
+  transition: border-color var(--transition-base);
+}
+
+/* Latest message gets a subtle glow when speaking */
+.feed-message:last-of-type .message-content {
+  box-shadow: 0 0 0 0 transparent;
+  transition: box-shadow var(--transition-base), border-color var(--transition-base);
+}
+
+.animal-feed-panel[data-state] .feed-message:last-of-type .message-content {
+  box-shadow: 0 0 12px var(--current-state-glow, transparent);
 }
 
 .feed-message .message-timestamp {
-  font-size: 0.6rem;
-  color: #3f4354;
-  margin-top: 0.25rem;
-  margin-left: 0.75rem;
+  font-size: var(--text-2xs);
+  color: var(--text-ghost);
+  margin-top: var(--space-xs);
+  margin-left: var(--space-md);
   font-variant-numeric: tabular-nums;
 }
 

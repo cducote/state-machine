@@ -34,6 +34,7 @@ import {
   tempoUpLines,
   tempoDownLines,
   moreOptionsLines,
+  moreOptionsIntroLines,
 } from '../voice/responseBank';
 
 // ============================================================================
@@ -74,8 +75,8 @@ const FALLBACK_BANKS: Record<NarrationKind, string[]> = {
   bargeIn: bargeInLines,
   sessionEnd: sessionEndLines,
   candidateCallout: [
-    'Here are your options',
-    'Check these out',
+    'Here are your options, dude',
+    'Check these out, bro',
     'Three grooves coming up',
   ],
   auditionComplete: auditionCompleteLines,
@@ -88,6 +89,7 @@ const FALLBACK_BANKS: Record<NarrationKind, string[]> = {
   tempoUp: tempoUpLines,
   tempoDown: tempoDownLines,
   moreOptions: moreOptionsLines,
+  moreOptionsIntro: moreOptionsIntroLines,
 };
 
 // ============================================================================
@@ -212,50 +214,53 @@ function parseNarrationResponse(raw: string): string | null {
 
 /**
  * Get a narration line (with LLM if enabled, otherwise fallback)
+ *
+ * IMPORTANT: Fallback responses are NEVER cached - they should be
+ * freshly randomized each time to keep Animal's responses dynamic.
+ * Only successful LLM responses are cached (since they're expensive).
  */
 async function getNarrationLine(request: NarrationRequest): Promise<string> {
-  // Check cache first
+  // If narration disabled, always use fresh random fallback (no cache)
+  if (!NARRATION_ENABLED) {
+    console.log('[NarrationActor] LLM disabled, using fresh fallback');
+    return pickRandom(FALLBACK_BANKS[request.kind]);
+  }
+
+  // Check cache for LLM responses only
   const cacheKey = getCacheKey(request);
   const cached = responseCache.get(cacheKey);
   if (cached) {
     console.log('[NarrationActor] Cache hit:', cacheKey);
     return cached;
   }
-  
-  // If narration disabled, use fallback
-  if (!NARRATION_ENABLED) {
-    console.log('[NarrationActor] LLM disabled, using fallback');
-    return pickRandom(FALLBACK_BANKS[request.kind]);
-  }
-  
+
   try {
     // Build prompt and call Ollama with timeout
     const prompt = buildPrompt(request);
     console.log('[NarrationActor] Calling Ollama...');
-    
+
     const rawResponse = await timeout(
       callOllama(prompt),
       NARRATION_TIMEOUT_MS,
       'Narration timeout'
     );
-    
+
     // Parse and validate response
     const line = parseNarrationResponse(rawResponse);
     if (line) {
       console.log('[NarrationActor] LLM response:', line);
+      // Only cache successful LLM responses
       responseCache.set(cacheKey, line);
       return line;
     }
-    
+
     console.log('[NarrationActor] Invalid LLM response, using fallback');
   } catch (error) {
     console.log('[NarrationActor] LLM error, using fallback:', error);
   }
-  
-  // Fallback to response bank
-  const fallback = pickRandom(FALLBACK_BANKS[request.kind]);
-  responseCache.set(cacheKey, fallback);
-  return fallback;
+
+  // Fallback to response bank - NOT cached for dynamic variety
+  return pickRandom(FALLBACK_BANKS[request.kind]);
 }
 
 /**

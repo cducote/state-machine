@@ -24,6 +24,7 @@ Location: `src/actors/`
 - **playbackActor.ts** - Timer-based playback simulation with bar counting
 - **grooveSearchActor.ts** - Deterministic groove search logic
 - **narrationActor.ts** - LLM-powered narration using Ollama (phi3:mini)
+- **logicProActor.ts** - Logic Pro integration (load grooves, audition, jamming)
 
 **Pattern**: Actors are invoked by the machine and can be cancelled. They handle all async/side-effect operations.
 
@@ -35,6 +36,8 @@ Location: `src/voice/`
 - **aliases.ts** - Handles selection phrases (A/B/C, first/second/third)
 
 **Voice Flow**: VoiceConsole → VOICE_UTTERANCE event → intentRouter → machine event
+
+**Intent Routing Order**: Selection phrases are checked BEFORE session phrases to handle collisions like "let's go with the first one" (selection) vs "let's go" (new session).
 
 ### 4. Speech-to-Text Layer
 Location: `src/adapters/`
@@ -111,8 +114,11 @@ speaking
 ├── tempoUp
 ├── tempoDown
 ├── moreOptions
+├── moreOptionsIntro
 └── sessionEnd
 ```
+
+**Note**: `moreOptionsIntro` is used when preloaded results are available - it provides an acknowledgement line ("No problem dude, check these out") before playing new grooves. `moreOptions` is used when a fresh search is needed.
 
 ## Key Events
 
@@ -183,8 +189,9 @@ Voice commands are parsed into filter criteria:
 ### How It Works
 
 - Session tempo is tracked in `context.sessionTempo`
-- When a groove is selected, session tempo is set to the groove's BPM
+- The tempo comes from the user's voice request (e.g., "120 BPM"), not the groove's native tempo
 - Users can adjust tempo during feedback state
+- When Logic Pro is enabled, the project tempo reflects the requested/session tempo
 
 ### Tempo Adjustment
 
@@ -195,6 +202,69 @@ Voice commands are parsed into filter criteria:
 
 - Increase: "speed up", "faster", "pick up the tempo"
 - Decrease: "slow down", "slower", "bring it down"
+
+## Logic Pro Integration
+
+### Overview
+
+When enabled, the application controls Logic Pro to play actual MIDI grooves instead of simulated playback. The integration uses Python scripts that leverage macOS accessibility APIs.
+
+### Architecture
+
+```
+State Machine → XState Actor → TypeScript Adapter → Python Script → Logic Pro
+```
+
+Files:
+- `src/adapters/logicProAdapter.ts` - Bridge to Python scripts (Node.js subprocess)
+- `src/actors/logicProActor.ts` - XState actors for Logic Pro operations
+- `scripts/logic-pro/logic_control.py` - Python automation script
+
+### Tempo Behavior
+
+**Important**: The Logic Pro project tempo is set based on **what the user requests**, not the groove's native BPM.
+
+- Grooves in the database have their own native BPM metadata
+- When loading grooves into Logic Pro, the tempo is set from `searchLog.filter.bpm` (the user's requested tempo)
+- This allows grooves recorded at different tempos to be played at the user's desired speed
+- Fallback order: requested BPM → session tempo → default tempo (120)
+
+Example: User says "give me a rock beat at 100 BPM" → Logic Pro tempo is set to 100 BPM, regardless of the groove's native tempo.
+
+### Configuration
+
+Logic Pro integration is controlled via `context.logicProConfig`:
+
+```typescript
+{
+  barPositions: [1, 9, 17],  // Bar positions for grooves A, B, C
+  barsPerGroove: 8,         // Bars per groove during audition
+  enabled: false,           // Set to true to enable Logic Pro control
+}
+```
+
+### Guards
+
+- `isLogicProEnabled` - Check if Logic Pro integration is enabled
+- `isLogicProConnected` - Check if Logic Pro is connected
+- `candidatesHaveLocalPaths` - Check if candidates have MIDI file paths
+
+### States
+
+- `loadingToLogicPro` - Loads MIDI files into Logic Pro at bar positions 1, 9, 17
+
+### Requirements
+
+- Logic Pro must be running and **NOT in fullscreen mode**
+- Python 3 with pyobjc installed (`scripts/logic-pro/venv/`)
+- macOS accessibility permissions granted
+
+### Simulation Mode
+
+When running in browser (not Electron/Node.js), the adapter operates in simulation mode:
+- Commands are logged but not executed
+- Simulated responses are returned
+- Useful for UI development without Logic Pro
 
 ## Feedback System
 
@@ -215,6 +285,19 @@ When user sends `BARGE_IN` during jamming:
 - Searches for grooves similar to current selection
 - Excludes previously shown grooves via `context.excludedGrooveIds`
 - Triggered by "more options" or "play more like this"
+
+**Flow with preloaded results:**
+1. User says "more options"
+2. → `speaking.moreOptionsIntro` (Animal says "No problem dude, check these out")
+3. → `announceAudition` → `auditioning` (plays A, B, C)
+4. → `speaking.auditionComplete` (Animal asks "A, B, or C?")
+
+**Flow without preloaded results:**
+1. User says "more options"
+2. → `speaking.moreOptions` (Animal says "Let me find some more")
+3. → `lookingUpGrooves` (search)
+4. → `speaking.auditionIntro` → `announceAudition` → `auditioning`
+5. → `speaking.auditionComplete`
 
 ## Preloaded Search Results
 
@@ -297,6 +380,13 @@ Users can replay grooves after audition completes:
 ### Core Intents
 - `wake`, `new_session`, `stop`
 - `groove_request`, `select_groove`, `barge_in`
+
+### Selection Intents
+Selection phrases in `aliases.ts` support many variations:
+- Direct: "a", "b", "c", "first", "second", "third"
+- Formal: "option a", "groove a", "select a"
+- Conversational: "let's go with the first one", "go with b", "letter c"
+- No-apostrophe variants: "lets go with a" (for STT compatibility)
 
 ### Tempo Intents
 - `tempo_up` - "speed up", "faster"
@@ -394,6 +484,8 @@ Users can replay grooves after audition completes:
 - Controlled via VITE_NARRATION_ENABLED env var
 - Graceful degradation if unavailable
 
+**Caching Policy**: Only successful LLM responses are cached. Fallback responses from `responseBank.ts` are NEVER cached - they are freshly randomized each time to keep Animal's responses dynamic and varied.
+
 ### 3. Actors vs Actions
 
 - **Actions**: Synchronous context updates (in machine)
@@ -479,6 +571,17 @@ VITE_NARRATION_ENABLED=true
 2. Click "play them again" for full replay
 3. Or click "play B again" to hear just groove B
 
+## Animal's Personality
+
+Animal is a **sweet, soft-spoken drummer dude** everyone loves. He's a pro who can play anything. Key traits:
+
+- Says "dude" and "bro" often in his voice lines
+- Casual and friendly tone
+- Encouraging and supportive
+- Never robotic or formal
+
+All voice lines in `responseBank.ts` should reflect this personality.
+
 ## Design Principles
 
 1. **Machine as Spine** - State machine is the source of truth
@@ -545,9 +648,11 @@ VITE_NARRATION_ENABLED=true
 - ✅ Feedback state after barge-in
 - ✅ Session tempo tracking and adjustment
 - ✅ Replay functionality (all/single groove)
-- ✅ "More options" with exclusion list
+- ✅ "More options" with exclusion list and intro acknowledgement
 - ✅ Browser speech recognition (Web Speech API)
 - ✅ Push-to-talk with spacebar hotkey
 - ✅ Preloaded search results for instant response
 - ✅ 3-column UI layout
 - ✅ Time signature parsing (4/4, 4:4, "4 4", "four four")
+- ✅ Selection phrase collision handling ("let's go with..." vs "let's go")
+- ✅ Animal personality voice lines (dude/bro style)

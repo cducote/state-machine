@@ -175,6 +175,50 @@ export function hasPreloadedBpmDown({ context }: { context: AnimalContext }): bo
 }
 
 // ============================================================================
+// LOGIC PRO GUARDS
+// ============================================================================
+
+/**
+ * Check if Logic Pro integration is enabled
+ */
+export function isLogicProEnabled({ context }: { context: AnimalContext }): boolean {
+  return context.logicProConfig?.enabled ?? false;
+}
+
+/**
+ * Check if Logic Pro is connected
+ */
+export function isLogicProConnected({ context }: { context: AnimalContext }): boolean {
+  return context.logicPro?.isConnected ?? false;
+}
+
+/**
+ * Check if all candidates have local paths for Logic Pro
+ */
+export function candidatesHaveLocalPaths({ context }: { context: AnimalContext }): boolean {
+  if (!context.candidates) return false;
+  return context.candidates.every(c => !!c.localPath);
+}
+
+// ============================================================================
+// VIRTUAL MIDI GUARDS
+// ============================================================================
+
+/**
+ * Check if Virtual MIDI integration is enabled
+ */
+export function isVirtualMidiEnabled({ context }: { context: AnimalContext }): boolean {
+  return context.virtualMidiConfig?.enabled ?? false;
+}
+
+/**
+ * Check if Virtual MIDI is connected
+ */
+export function isVirtualMidiConnected({ context }: { context: AnimalContext }): boolean {
+  return context.virtualMidi?.isConnected ?? false;
+}
+
+// ============================================================================
 // EXPORT ALL GUARDS AS OBJECT
 // ============================================================================
 
@@ -198,4 +242,11 @@ export const guards = {
   hasPreloadedMoreOptions,
   hasPreloadedBpmUp,
   hasPreloadedBpmDown,
+  // Logic Pro
+  isLogicProEnabled,
+  isLogicProConnected,
+  candidatesHaveLocalPaths,
+  // Virtual MIDI
+  isVirtualMidiEnabled,
+  isVirtualMidiConnected,
 };

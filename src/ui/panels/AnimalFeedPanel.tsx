@@ -5,17 +5,21 @@
  * - Animal's spoken responses with timestamps
  * - Latest messages at bottom
  * - Auto-scroll to latest
- * - Clean, minimal feed design
+ * - State-aware styling that reflects current machine state
+ * - Motion animations for new messages
  */
 
 import { useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import type { ChatMessage } from '../../machine/types';
 
 interface AnimalFeedPanelProps {
   animalChatHistory: ChatMessage[];
+  machineState?: string;
+  isSpeaking?: boolean;
 }
 
-export function AnimalFeedPanel({ animalChatHistory }: AnimalFeedPanelProps) {
+export function AnimalFeedPanel({ animalChatHistory, machineState, isSpeaking }: AnimalFeedPanelProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const feedContainerRef = useRef<HTMLDivElement>(null);
 
@@ -35,10 +39,27 @@ export function AnimalFeedPanel({ animalChatHistory }: AnimalFeedPanelProps) {
   };
 
   return (
-    <div className="animal-feed-panel">
-      <div className="feed-header">
-        <h3>Animal Says</h3>
-      </div>
+    <div className="animal-feed-panel" data-state={machineState}>
+      <motion.div
+        className="feed-header"
+        animate={{
+          borderBottomColor: isSpeaking ? 'var(--current-state-color)' : 'var(--border-subtle)',
+        }}
+        transition={{ duration: 0.3 }}
+      >
+        <h3>
+          {isSpeaking && (
+            <motion.span
+              className="speaking-dot"
+              animate={{ scale: [1, 1.2, 1], opacity: [1, 0.7, 1] }}
+              transition={{ duration: 0.8, repeat: Infinity }}
+            >
+              ◉
+            </motion.span>
+          )}
+          Animal Says
+        </h3>
+      </motion.div>
 
       <div className="feed-messages" ref={feedContainerRef}>
         {animalChatHistory.length === 0 ? (
@@ -46,15 +67,22 @@ export function AnimalFeedPanel({ animalChatHistory }: AnimalFeedPanelProps) {
             <p>Waiting for Animal to speak...</p>
           </div>
         ) : (
-          <>
+          <AnimatePresence mode="popLayout">
             {animalChatHistory.map((message, index) => (
-              <div key={`${message.timestamp}-${index}`} className="feed-message">
+              <motion.div
+                key={`${message.timestamp}-${index}`}
+                className="feed-message"
+                initial={{ opacity: 0, x: 20, scale: 0.95 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                layout
+              >
                 <div className="message-content">{message.text}</div>
                 <div className="message-timestamp">{formatTime(message.timestamp)}</div>
-              </div>
+              </motion.div>
             ))}
             <div ref={messagesEndRef} />
-          </>
+          </AnimatePresence>
         )}
       </div>
     </div>

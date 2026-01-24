@@ -5,7 +5,7 @@
  * Release to stop and submit the recognized speech.
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import {
   startListening,
   stopListening,
@@ -51,6 +51,19 @@ export function MicButton({
   useEffect(() => {
     isListeningRef.current = isListening;
   }, [isListening]);
+
+  // Prevent spacebar scroll globally (runs before React events)
+  useLayoutEffect(() => {
+    const preventSpaceScroll = (e: KeyboardEvent) => {
+      if (e.code === 'Space' &&
+          !(e.target instanceof HTMLInputElement) &&
+          !(e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('keydown', preventSpaceScroll, { capture: true });
+    return () => document.removeEventListener('keydown', preventSpaceScroll, { capture: true });
+  }, []);
 
   // Handle speech results
   const handleResult = useCallback((result: STTResult) => {
@@ -156,12 +169,13 @@ export function MicButton({
       stopRecording();
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
+    // Use capture phase to intercept spacebar BEFORE default scroll behavior
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    window.addEventListener('keyup', handleKeyUp, { capture: true });
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      window.removeEventListener('keyup', handleKeyUp, { capture: true });
     };
   }, [disabled, supported, startRecording, stopRecording]);
 

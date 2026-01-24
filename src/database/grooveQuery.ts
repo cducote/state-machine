@@ -188,3 +188,124 @@ export function findNearestBpm(targetBpm: number, filter: Omit<GrooveFilter, 'bp
 
   return allMatches.slice(0, limit);
 }
+
+/**
+ * Extract parent folder from localPath
+ * e.g., "/Users/.../02_@PACK/210@FAMILY/file.mid" -> "210@FAMILY"
+ */
+export function getParentFolder(localPath: string): string {
+  const parts = localPath.split('/');
+  // Parent folder is second-to-last element (last is filename)
+  return parts.length >= 2 ? parts[parts.length - 2] : '';
+}
+
+/**
+ * Search grooves with unique parent folders constraint
+ * Used for initial session queries to ensure variety across groove packs/families
+ *
+ * This function ensures that the returned results come from different parent folders,
+ * providing more variety in the audition experience. The first matching groove from
+ * each unique folder is selected, prioritized by score.
+ *
+ * @param filter - Search filter criteria
+ * @param limit - Maximum number of results (default 3)
+ * @returns Grooves from unique parent folders, sorted by relevance
+ */
+export function searchGroovesWithUniqueParents(filter: GrooveFilter, limit: number = 3): GrooveRecord[] {
+  const { bpmTolerance = 15 } = filter;
+
+  // Filter grooves (same logic as searchGrooves)
+  let results = db.grooves.filter(groove => {
+    if (filter.partType && groove.partType !== filter.partType) {
+      return false;
+    }
+
+    if (filter.bpm !== undefined) {
+      const diff = Math.abs(groove.bpm - filter.bpm);
+      if (diff > bpmTolerance) {
+        return false;
+      }
+    }
+
+    if (filter.powerHand) {
+      const filterPH = filter.powerHand.toLowerCase();
+      const groovePH = (groove.powerHand || '').toLowerCase();
+      if (!groovePH.includes(filterPH) && !filterPH.includes(groovePH)) {
+        return false;
+      }
+    }
+
+    if (filter.timeSig && groove.timeSig !== filter.timeSig) {
+      return false;
+    }
+
+    if (filter.genre) {
+      const filterGenre = filter.genre.toLowerCase();
+      const grooveGenre = (groove.genre || '').toLowerCase();
+      if (!grooveGenre.includes(filterGenre) && !filterGenre.includes(grooveGenre)) {
+        return false;
+      }
+    }
+
+    if (filter.intensityMin !== undefined && (groove.intensity || 0) < filter.intensityMin) {
+      return false;
+    }
+    if (filter.intensityMax !== undefined && (groove.intensity || 100) > filter.intensityMax) {
+      return false;
+    }
+
+    if (filter.playStyle && groove.playStyle !== filter.playStyle) {
+      return false;
+    }
+
+    if (filter.tags && filter.tags.length > 0) {
+      const hasTag = filter.tags.some(tag =>
+        groove.tags.some(gt => gt.toLowerCase().includes(tag.toLowerCase()))
+      );
+      if (!hasTag) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  // Score and sort all matching results
+  const scoredResults = results
+    .map(groove => ({
+      groove,
+      score: scoreGroove(groove, filter),
+      parentFolder: getParentFolder(groove.localPath),
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  // Select grooves with unique parent folders
+  const selectedGrooves: GrooveRecord[] = [];
+  const usedParentFolders = new Set<string>();
+
+  for (const { groove, parentFolder } of scoredResults) {
+    if (!usedParentFolders.has(parentFolder)) {
+      selectedGrooves.push(groove);
+      usedParentFolders.add(parentFolder);
+
+      if (selectedGrooves.length >= limit) {
+        break;
+      }
+    }
+  }
+
+  // If we couldn't find enough unique parent folders, fall back to regular results
+  // to ensure we return the requested number of results when possible
+  if (selectedGrooves.length < limit && scoredResults.length > selectedGrooves.length) {
+    for (const { groove } of scoredResults) {
+      if (!selectedGrooves.some(g => g.id === groove.id)) {
+        selectedGrooves.push(groove);
+        if (selectedGrooves.length >= limit) {
+          break;
+        }
+      }
+    }
+  }
+
+  return selectedGrooves;
+}

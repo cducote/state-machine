@@ -28,7 +28,12 @@ export type IntentType =
   | 'tempo_down'
   | 'bpm_up'
   | 'bpm_down'
+  | 'request_tempo'
+  | 'set_tempo'
   | 'more_options'
+  | 'more_like_a'
+  | 'more_like_b'
+  | 'more_like_c'
   | 'replay_all'
   | 'replay_a'
   | 'replay_b'
@@ -39,6 +44,7 @@ export type IntentType =
 export interface RouteResult {
   intent: IntentType;
   originalText: string;
+  tempoValue?: number; // For set_tempo intent
   confidence: 'exact' | 'alias' | 'pattern' | 'none';
   blocked: boolean;
   blockedReason?: string;
@@ -127,6 +133,23 @@ const TEMPO_DOWN_PHRASES = [
   'tempo down',
 ];
 
+// Request current tempo phrases
+// IMPORTANT: Be specific! Short phrases like "tempo" can match groove requests
+const REQUEST_TEMPO_PHRASES = [
+  'current tempo',
+  "what's the tempo",
+  'whats the tempo',
+  'what is the tempo',
+  'tell me the tempo',
+  'what tempo is it',
+  'what tempo are we at',
+  'what bpm is it',
+  "what's the bpm",
+  'whats the bpm',
+  'current bpm',
+  'what bpm are we at',
+];
+
 // BPM search adjustment phrases (different from tempo - adjusts the search filter)
 const BPM_UP_PHRASES = [
   'up the bpm',
@@ -162,6 +185,7 @@ const BPM_DOWN_PHRASES = [
 // More options phrases
 const MORE_OPTIONS_PHRASES = [
   'more options',
+  'more like this',
   'play more like this',
   'more like that',
   'similar grooves',
@@ -169,6 +193,8 @@ const MORE_OPTIONS_PHRASES = [
   'find more',
   'different options',
   'show me more',
+  'something similar',
+  'like this one',
 ];
 
 // Replay phrases
@@ -205,13 +231,71 @@ const REPLAY_C_PHRASES = [
   'repeat c',
 ];
 
+// "More like" phrases - request more grooves similar to a specific candidate
+const MORE_LIKE_A_PHRASES = [
+  'more like a',
+  'more like groove a',
+  'show me more like a',
+  'show me more like groove a',
+  'find more like a',
+  'find more like groove a',
+  'similar to a',
+  'similar to groove a',
+  'more like the first one',
+  'show me more like the first one',
+  'find more similar to a',
+  'more like groove 1',
+  'more like option a',
+  'similar to the first one',
+  'find more like the first',
+  'more similar to a',
+];
+
+const MORE_LIKE_B_PHRASES = [
+  'more like b',
+  'more like groove b',
+  'show me more like b',
+  'show me more like groove b',
+  'find more like b',
+  'find more like groove b',
+  'similar to b',
+  'similar to groove b',
+  'more like the second one',
+  'show me more like the second one',
+  'find more similar to b',
+  'more like groove 2',
+  'more like option b',
+  'similar to the second one',
+  'find more like the second',
+  'more similar to b',
+];
+
+const MORE_LIKE_C_PHRASES = [
+  'more like c',
+  'more like groove c',
+  'show me more like c',
+  'show me more like groove c',
+  'find more like c',
+  'find more like groove c',
+  'similar to c',
+  'similar to groove c',
+  'more like the third one',
+  'show me more like the third one',
+  'find more similar to c',
+  'more like groove 3',
+  'more like option c',
+  'similar to the third one',
+  'find more like the third',
+  'more similar to c',
+];
+
 // ============================================================================
 // STATE VALIDITY MAPS - Which intents are valid in which states
 // ============================================================================
 
 // States where each intent is valid
 const INTENT_VALID_STATES: Record<IntentType, string[]> = {
-  wake: ['idleArmed'],
+  wake: ['idleArmed', 'idleListening', 'error'],  // Allow wake from more states
   new_session: ['idleArmed', 'idleListening', 'sessionActive', 'sessionActive.askingVibe', 'sessionActive.waitingForRequest', 'sessionActive.jamming', 'sessionActive.feedback'],
   end_session: ['idleListening', 'sessionActive', 'sessionActive.askingVibe', 'sessionActive.waitingForRequest', 'sessionActive.lookingUpGrooves', 'sessionActive.announceAudition', 'sessionActive.auditioning', 'sessionActive.unsureSelection', 'sessionActive.jamming', 'sessionActive.feedback'],
   stop: ['*'], // Always valid (global)
@@ -222,6 +306,8 @@ const INTENT_VALID_STATES: Record<IntentType, string[]> = {
   select_c: ['sessionActive.auditioning', 'sessionActive.unsureSelection', 'sessionActive.replayingOne', 'sessionActive.feedback'],
   tempo_up: ['sessionActive.jamming', 'sessionActive.feedback'],
   tempo_down: ['sessionActive.jamming', 'sessionActive.feedback'],
+  request_tempo: ['sessionActive.jamming', 'sessionActive.feedback'],
+  set_tempo: ['sessionActive.jamming', 'sessionActive.feedback'],
   bpm_up: ['sessionActive.unsureSelection', 'sessionActive.feedback'],
   bpm_down: ['sessionActive.unsureSelection', 'sessionActive.feedback'],
   more_options: ['sessionActive.feedback', 'sessionActive.unsureSelection'],
@@ -229,6 +315,9 @@ const INTENT_VALID_STATES: Record<IntentType, string[]> = {
   replay_a: ['sessionActive.unsureSelection'],
   replay_b: ['sessionActive.unsureSelection'],
   replay_c: ['sessionActive.unsureSelection'],
+  more_like_a: ['sessionActive.unsureSelection', 'sessionActive.feedback'],
+  more_like_b: ['sessionActive.unsureSelection', 'sessionActive.feedback'],
+  more_like_c: ['sessionActive.unsureSelection', 'sessionActive.feedback'],
   unclear: ['sessionActive.auditioning', 'sessionActive.unsureSelection'],
   unknown: [], // Never explicitly valid
 };
@@ -280,6 +369,40 @@ function isBpmDownIntent(text: string): boolean {
   const hasBpm = /\bbpm\b/.test(normalized);
   const hasDownIndicator = /\b(down|decrease|reduce|lower|slower|less|drop)\b/.test(normalized);
   return hasBpm && hasDownIndicator;
+}
+
+/**
+ * Extract tempo value from "set tempo to X" style commands
+ * Returns the BPM number or null if not a set tempo command
+ *
+ * IMPORTANT: Must be specific to avoid matching groove requests like "play at 120 bpm"
+ */
+export function extractSetTempo(text: string): number | null {
+  // Only match explicit tempo-setting commands, NOT general groove requests
+  // Must have a "set/change/make" verb to distinguish from groove requests
+  const patterns = [
+    /set\s+(?:the\s+)?tempo\s+(?:to\s+)?(\d{2,3})/i,
+    /set\s+(?:the\s+)?bpm\s+(?:to\s+)?(\d{2,3})/i,
+    /set\s+(?:it\s+)?to\s+(\d{2,3})\s*(?:bpm)?$/i,  // "set it to 140" at end of string
+    /change\s+(?:the\s+)?tempo\s+to\s+(\d{2,3})/i,
+    /change\s+(?:it\s+)?to\s+(\d{2,3})\s*(?:bpm)?$/i,
+    /make\s+it\s+(\d{2,3})\s*(?:bpm)?$/i,  // "make it 140" at end of string
+    /tempo\s+to\s+(\d{2,3})/i,  // "tempo to 140" - explicit "to"
+    /^(\d{2,3})\s*bpm$/i,  // Just "140 bpm" alone (nothing else)
+  ];
+
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) {
+      const bpm = parseInt(match[1], 10);
+      // Validate BPM range (60-220)
+      if (bpm >= 60 && bpm <= 220) {
+        return bpm;
+      }
+    }
+  }
+
+  return null;
 }
 
 function looksLikeGrooveRequest(text: string): boolean {
@@ -400,7 +523,21 @@ export function routeUtterance(
     intent = 'wake';
     confidence = 'exact';
   }
-  // 2. Session control (use STT-flexible matching)
+  // 2. Selection - MUST be checked before NEW_SESSION to handle
+  // "let's go with the first one" vs "let's go" collision
+  else if (matchesAnySTT(text, SELECT_A_PHRASES)) {
+    intent = 'select_a';
+    confidence = 'alias';
+  }
+  else if (matchesAnySTT(text, SELECT_B_PHRASES)) {
+    intent = 'select_b';
+    confidence = 'alias';
+  }
+  else if (matchesAnySTT(text, SELECT_C_PHRASES)) {
+    intent = 'select_c';
+    confidence = 'alias';
+  }
+  // 3. Session control (use STT-flexible matching)
   else if (matchesAnySTT(text, NEW_SESSION_PHRASES)) {
     intent = 'new_session';
     confidence = 'exact';
@@ -417,19 +554,6 @@ export function routeUtterance(
     intent = 'barge_in';
     confidence = 'exact';
   }
-  // 3. Selection (use STT-flexible matching)
-  else if (matchesAnySTT(text, SELECT_A_PHRASES)) {
-    intent = 'select_a';
-    confidence = 'alias';
-  }
-  else if (matchesAnySTT(text, SELECT_B_PHRASES)) {
-    intent = 'select_b';
-    confidence = 'alias';
-  }
-  else if (matchesAnySTT(text, SELECT_C_PHRASES)) {
-    intent = 'select_c';
-    confidence = 'alias';
-  }
   // 4. Tempo adjustment (during jamming)
   else if (matchesAnySTT(text, TEMPO_UP_PHRASES)) {
     intent = 'tempo_up';
@@ -439,7 +563,17 @@ export function routeUtterance(
     intent = 'tempo_down';
     confidence = 'exact';
   }
-  // 4b. BPM search adjustment (during selection/feedback) - use flexible matching
+  // 4a. Request current tempo
+  else if (matchesAnySTT(text, REQUEST_TEMPO_PHRASES)) {
+    intent = 'request_tempo';
+    confidence = 'exact';
+  }
+  // 4b. Set specific tempo - "set tempo to 142", "tempo 142", "142 bpm"
+  else if (extractSetTempo(text) !== null) {
+    intent = 'set_tempo';
+    confidence = 'pattern';
+  }
+  // 4c. BPM search adjustment (during selection/feedback) - use flexible matching
   else if (matchesAnySTT(text, BPM_UP_PHRASES) || isBpmUpIntent(text)) {
     intent = 'bpm_up';
     confidence = 'pattern';
@@ -448,12 +582,25 @@ export function routeUtterance(
     intent = 'bpm_down';
     confidence = 'pattern';
   }
-  // 5. More options
+  // 5. "More like" specific groove (must check before generic more_options)
+  else if (matchesAnySTT(text, MORE_LIKE_A_PHRASES)) {
+    intent = 'more_like_a';
+    confidence = 'exact';
+  }
+  else if (matchesAnySTT(text, MORE_LIKE_B_PHRASES)) {
+    intent = 'more_like_b';
+    confidence = 'exact';
+  }
+  else if (matchesAnySTT(text, MORE_LIKE_C_PHRASES)) {
+    intent = 'more_like_c';
+    confidence = 'exact';
+  }
+  // 6. More options (generic - any similar grooves)
   else if (matchesAnySTT(text, MORE_OPTIONS_PHRASES)) {
     intent = 'more_options';
     confidence = 'exact';
   }
-  // 6. Replay
+  // 7. Replay
   else if (matchesAnySTT(text, REPLAY_ALL_PHRASES)) {
     intent = 'replay_all';
     confidence = 'exact';
@@ -470,12 +617,12 @@ export function routeUtterance(
     intent = 'replay_c';
     confidence = 'exact';
   }
-  // 7. Unclear/garbled
+  // 8. Unclear/garbled
   else if (matchesAnySTT(text, UNCLEAR_PHRASES)) {
     intent = 'unclear';
     confidence = 'exact';
   }
-  // 8. Check if it looks like a groove request (pattern match)
+  // 9. Check if it looks like a groove request (pattern match)
   else if (looksLikeGrooveRequest(text)) {
     intent = 'request_prompt';
     confidence = 'pattern';
@@ -498,6 +645,8 @@ export function routeUtterance(
     select_c: 'SELECT_GROOVE',
     tempo_up: 'TEMPO_UP',
     tempo_down: 'TEMPO_DOWN',
+    request_tempo: 'REQUEST_TEMPO',
+    set_tempo: 'SET_TEMPO',
     bpm_up: 'BPM_UP',
     bpm_down: 'BPM_DOWN',
     more_options: 'MORE_OPTIONS',
@@ -505,19 +654,26 @@ export function routeUtterance(
     replay_a: 'REPLAY_ONE',
     replay_b: 'REPLAY_ONE',
     replay_c: 'REPLAY_ONE',
+    more_like_a: 'MORE_LIKE_GROOVE',
+    more_like_b: 'MORE_LIKE_GROOVE',
+    more_like_c: 'MORE_LIKE_GROOVE',
     unclear: 'UNCLEAR_UTTERANCE',
     unknown: '',
   };
   
+  // Extract tempo value if this is a set_tempo intent
+  const tempoValue = intent === 'set_tempo' ? extractSetTempo(text) : undefined;
+
   return {
     intent,
     originalText: text,
     confidence,
     blocked: !isValid && intent !== 'unknown',
-    blockedReason: !isValid && intent !== 'unknown' 
+    blockedReason: !isValid && intent !== 'unknown'
       ? `Intent "${intent}" not valid in state "${stateString}"`
       : undefined,
     suggestedEvent: eventMap[intent] || undefined,
+    tempoValue,
   };
 }
 
@@ -538,6 +694,16 @@ export function getGrooveFromReplayIntent(intent: IntentType): GrooveId | null {
   if (intent === 'replay_a') return 'A';
   if (intent === 'replay_b') return 'B';
   if (intent === 'replay_c') return 'C';
+  return null;
+}
+
+/**
+ * Get the groove letter from a "more like" intent
+ */
+export function getGrooveFromMoreLikeIntent(intent: IntentType): GrooveId | null {
+  if (intent === 'more_like_a') return 'A';
+  if (intent === 'more_like_b') return 'B';
+  if (intent === 'more_like_c') return 'C';
   return null;
 }
 

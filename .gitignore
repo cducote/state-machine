@@ -26,4 +26,4 @@ dist-ssr
 /scripts
 .interface-design/
 /.interface-design/
-./.interface-design/*
+./.interface-design/*_logic-automation/

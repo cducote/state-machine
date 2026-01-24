@@ -5,9 +5,11 @@
  * - User's message history with timestamps
  * - Text input box for custom utterances
  * - Auto-scroll to latest message
+ * - Motion animations for new messages
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import type { ChatMessage } from '../../machine/types';
 
 interface ChatLogPanelProps {
@@ -56,15 +58,22 @@ export function ChatLogPanel({ userChatHistory, onSubmitMessage }: ChatLogPanelP
             <p className="hint">Type a message below or use voice input.</p>
           </div>
         ) : (
-          <>
+          <AnimatePresence mode="popLayout">
             {userChatHistory.map((message, index) => (
-              <div key={`${message.timestamp}-${index}`} className="chat-message user-message">
+              <motion.div
+                key={`${message.timestamp}-${index}`}
+                className="chat-message user-message"
+                initial={{ opacity: 0, x: -20, scale: 0.95 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                layout
+              >
                 <div className="message-content">{message.text}</div>
                 <div className="message-timestamp">{formatTime(message.timestamp)}</div>
-              </div>
+              </motion.div>
             ))}
             <div ref={messagesEndRef} />
-          </>
+          </AnimatePresence>
         )}
       </div>
 

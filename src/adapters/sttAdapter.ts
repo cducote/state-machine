@@ -1,8 +1,11 @@
 /**
- * STT Adapter - Browser Speech-to-Text using Web Speech API
+ * STT Adapter - Speech-to-Text
  *
- * Uses the browser's built-in SpeechRecognition API.
+ * In browser: Uses the browser's built-in SpeechRecognition API.
+ * In Electron: Uses native macOS Speech framework via Python subprocess.
+ *
  * Works in Chrome, Edge, and Safari. Firefox has limited support.
+ * Electron uses native STT to avoid network errors with Web Speech API.
  */
 
 // ============================================================================
@@ -114,11 +117,26 @@ interface SpeechRecognitionConstructor {
 let recognition: SpeechRecognition | null = null;
 let isListening = false;
 let callbacks: STTCallbacks | null = null;
+let useNativeSTT = false; // Flag for Electron native STT
+let sttSupportChecked = false; // Only check/log once
+let nativeListenersInitialized = false; // Only register listeners once
+let lastStartTime = 0; // Debounce protection
+const START_DEBOUNCE_MS = 300; // Minimum time between start calls
 
 // ============================================================================
-// BROWSER DETECTION
+// ENVIRONMENT DETECTION
 // ============================================================================
 
+/**
+ * Check if running in Electron
+ */
+export function isElectronEnvironment(): boolean {
+  return typeof window !== 'undefined' && !!window.electronAPI?.isElectron;
+}
+
+/**
+ * Get Web Speech API constructor
+ */
 function getSpeechRecognition(): SpeechRecognitionConstructor | null {
   // Check for standard API first, then webkit prefix
   const windowWithSpeech = window as Window & {
@@ -129,12 +147,162 @@ function getSpeechRecognition(): SpeechRecognitionConstructor | null {
   return windowWithSpeech.SpeechRecognition || windowWithSpeech.webkitSpeechRecognition || null;
 }
 
+/**
+ * Check if STT is supported
+ * In Electron: Use native STT (always available on macOS)
+ * In browser: Check for Web Speech API
+ */
 export function isSTTSupported(): boolean {
+  if (isElectronEnvironment()) {
+    // Only log once
+    if (!sttSupportChecked) {
+      console.log('[STT] Running in Electron - using native STT');
+      sttSupportChecked = true;
+    }
+    useNativeSTT = true;
+    return true;
+  }
   return getSpeechRecognition() !== null;
 }
 
 // ============================================================================
-// INITIALIZATION
+// NATIVE STT (ELECTRON)
+// ============================================================================
+
+const NATIVE_STT_CONFIG = {
+  pythonPath: './_logic-automation/venv/bin/python3',  // Python from venv
+  controllerPath: './_logic-automation/stt_whisper.py',  // Whisper-based STT
+};
+
+/**
+ * Initialize native STT listeners (only once)
+ */
+function initNativeSTT(): void {
+  // Only initialize listeners once to prevent buildup
+  if (nativeListenersInitialized) return;
+
+  const api = window.electronAPI;
+  if (!api) return;
+
+  nativeListenersInitialized = true;
+  console.log('[STT Native] Initializing listeners (one-time)');
+
+  // Register callbacks
+  api.onSTTInterim((data) => {
+    const normalizedTranscript = normalizeTranscript(data.transcript);
+    console.log('[STT Native] Interim:', normalizedTranscript);
+    callbacks?.onResult({
+      transcript: normalizedTranscript,
+      confidence: 0.8,
+      isFinal: false,
+    });
+  });
+
+  api.onSTTFinal((data) => {
+    const normalizedTranscript = normalizeTranscript(data.transcript);
+    console.log('[STT Native] Final:', normalizedTranscript);
+    callbacks?.onResult({
+      transcript: normalizedTranscript,
+      confidence: 0.95,
+      isFinal: true,
+    });
+  });
+
+  api.onSTTReady(() => {
+    // Model is loaded and warm - don't call onStart here, wait for recording
+    console.log('[STT Native] Model ready (warm)');
+  });
+
+  api.onSTTRecording(() => {
+    // Recording started - NOW call onStart for instant UI feedback
+    console.log('[STT Native] Recording started');
+    isListening = true;
+    callbacks?.onStart();
+  });
+
+  api.onSTTStopped(() => {
+    console.log('[STT Native] Stopped');
+    isListening = false;
+    callbacks?.onEnd();
+  });
+
+  api.onSTTError((data) => {
+    console.error('[STT Native] Error:', data.error);
+
+    // If permission error, auto-open settings
+    if (data.error.includes('permission') || data.error.includes('Permission')) {
+      console.log('[STT Native] Opening System Settings for permission...');
+      api.openSTTSettings(NATIVE_STT_CONFIG).catch(console.error);
+      callbacks?.onError('Speech permission required. Please enable in System Settings and try again.');
+    } else {
+      callbacks?.onError(data.error);
+    }
+  });
+}
+
+/**
+ * Start native STT
+ */
+async function startNativeSTT(cbs: STTCallbacks): Promise<boolean> {
+  callbacks = cbs;
+
+  const api = window.electronAPI;
+  if (!api) {
+    cbs.onError('Electron API not available');
+    return false;
+  }
+
+  // Debounce rapid start calls
+  const now = Date.now();
+  if (now - lastStartTime < START_DEBOUNCE_MS) {
+    console.log('[STT Native] Debounced - too soon since last start');
+    return false;
+  }
+  lastStartTime = now;
+
+  if (isListening) {
+    console.log('[STT Native] Already listening');
+    return true;
+  }
+
+  // Initialize listeners
+  initNativeSTT();
+
+  try {
+    const result = await api.startSTT(NATIVE_STT_CONFIG);
+    if (!result.success) {
+      cbs.onError(result.error || 'Failed to start native STT');
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error('[STT Native] Failed to start:', error);
+    cbs.onError('Failed to start native speech recognition');
+    return false;
+  }
+}
+
+/**
+ * Stop native STT
+ */
+async function stopNativeSTT(): Promise<void> {
+  const api = window.electronAPI;
+  if (!api) return;
+
+  // Always try to stop, even if isListening is false
+  // (the process might still be running)
+  console.log('[STT Native] Stopping...');
+  isListening = false;
+
+  try {
+    await api.stopSTT();
+  } catch (error) {
+    console.error('[STT Native] Failed to stop:', error);
+  }
+}
+
+// ============================================================================
+// WEB SPEECH API IMPLEMENTATION
 // ============================================================================
 
 function initRecognition(): boolean {
@@ -231,8 +399,18 @@ function initRecognition(): boolean {
 
 /**
  * Start listening for speech
+ * Uses native STT in Electron, Web Speech API in browser
  */
 export function startListening(cbs: STTCallbacks): boolean {
+  // Check if we should use native STT
+  if (useNativeSTT || isElectronEnvironment()) {
+    useNativeSTT = true;
+    // Start native STT (async, but we return immediately)
+    startNativeSTT(cbs);
+    return true;
+  }
+
+  // Use Web Speech API
   callbacks = cbs;
 
   if (!initRecognition()) {
@@ -259,6 +437,11 @@ export function startListening(cbs: STTCallbacks): boolean {
  * Stop listening for speech
  */
 export function stopListening(): void {
+  if (useNativeSTT) {
+    stopNativeSTT();
+    return;
+  }
+
   if (!recognition || !isListening) {
     return;
   }
@@ -280,7 +463,7 @@ export function getIsListening(): boolean {
 /**
  * Get browser support info
  */
-export function getBrowserSupport(): { supported: boolean; browser: string } {
+export function getBrowserSupport(): { supported: boolean; browser: string; native: boolean } {
   const userAgent = navigator.userAgent;
   let browser = 'Unknown';
 
@@ -289,8 +472,12 @@ export function getBrowserSupport(): { supported: boolean; browser: string } {
   else if (userAgent.includes('Firefox')) browser = 'Firefox';
   else if (userAgent.includes('Edge')) browser = 'Edge';
 
+  const isElectron = isElectronEnvironment();
+  if (isElectron) browser = 'Electron';
+
   return {
     supported: isSTTSupported(),
     browser,
+    native: isElectron,
   };
 }

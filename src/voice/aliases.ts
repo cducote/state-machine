@@ -26,6 +26,20 @@ export const SELECT_A_PHRASES: string[] = [
   'i want a',
   'number one',
   'the a one',
+  // "let's go with" variants (must be checked before NEW_SESSION)
+  "let's go with a",
+  "let's go with the first one",
+  "let's go with the first",
+  "let's go with option a",
+  "lets go with a",
+  "lets go with the first one",
+  "lets go with the first",
+  // "go with" variants
+  'go with a',
+  'go with the first one',
+  'go with the first',
+  // Phonetic variant
+  'letter a',
 ];
 
 export const SELECT_B_PHRASES: string[] = [
@@ -43,6 +57,20 @@ export const SELECT_B_PHRASES: string[] = [
   'i want b',
   'number two',
   'the b one',
+  // "let's go with" variants (must be checked before NEW_SESSION)
+  "let's go with b",
+  "let's go with the second one",
+  "let's go with the second",
+  "let's go with option b",
+  "lets go with b",
+  "lets go with the second one",
+  "lets go with the second",
+  // "go with" variants
+  'go with b',
+  'go with the second one',
+  'go with the second',
+  // Phonetic variant
+  'letter b',
 ];
 
 export const SELECT_C_PHRASES: string[] = [
@@ -60,6 +88,20 @@ export const SELECT_C_PHRASES: string[] = [
   'i want c',
   'number three',
   'the c one',
+  // "let's go with" variants (must be checked before NEW_SESSION)
+  "let's go with c",
+  "let's go with the third one",
+  "let's go with the third",
+  "let's go with option c",
+  "lets go with c",
+  "lets go with the third one",
+  "lets go with the third",
+  // "go with" variants
+  'go with c',
+  'go with the third one',
+  'go with the third',
+  // Phonetic variant
+  'letter c',
 ];
 
 // ============================================================================

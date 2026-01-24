@@ -12,7 +12,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useMachine } from '@xstate/react';
 import { animalMachine } from '../machine/animalMachine';
 import type { AnimalContext, GrooveId } from '../machine/types';
-import { routeUtterance, getGrooveFromIntent, getGrooveFromReplayIntent, type RouteResult } from '../voice/intentRouter';
+import { routeUtterance, getGrooveFromIntent, getGrooveFromReplayIntent, getGrooveFromMoreLikeIntent, type RouteResult } from '../voice/intentRouter';
 import { parseVoiceCommand, getMissingRequiredFields, applyDefaults } from '../database/grooveParser';
 import { getStateString } from '../runtime/interpret';
 import { speak } from '../adapters/ttsAdapter';
@@ -174,6 +174,18 @@ export function AppShell() {
         send({ type: 'TEMPO_DOWN' });
         break;
 
+      case 'request_tempo':
+        addLog('event', 'REQUEST_TEMPO');
+        send({ type: 'REQUEST_TEMPO' });
+        break;
+
+      case 'set_tempo':
+        if (result.tempoValue) {
+          addLog('event', `SET_TEMPO: ${result.tempoValue}`);
+          send({ type: 'SET_TEMPO', bpm: result.tempoValue });
+        }
+        break;
+
       case 'bpm_up':
         addLog('event', 'BPM_UP');
         send({ type: 'BPM_UP' });
@@ -187,6 +199,16 @@ export function AppShell() {
       case 'more_options':
         addLog('event', 'MORE_OPTIONS');
         send({ type: 'MORE_OPTIONS' });
+        break;
+
+      case 'more_like_a':
+      case 'more_like_b':
+      case 'more_like_c':
+        const moreLikeGroove = getGrooveFromMoreLikeIntent(result.intent);
+        if (moreLikeGroove) {
+          addLog('event', `MORE_LIKE_GROOVE: ${moreLikeGroove}`);
+          send({ type: 'MORE_LIKE_GROOVE', groove: moreLikeGroove });
+        }
         break;
 
       case 'replay_all':
