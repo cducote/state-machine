@@ -42,13 +42,26 @@ Location: `src/voice/`
 ### 4. Speech-to-Text Layer
 Location: `src/adapters/`
 
-- **sttAdapter.ts** - Browser Speech-to-Text using Web Speech API
+- **sttAdapter.ts** - Dual-mode STT (Native Whisper in Electron, Web Speech API in browser)
 
 **Features**:
-- Supports Chrome, Edge, Safari (uses SpeechRecognition / webkitSpeechRecognition)
+- **Electron**: Native Whisper transcription via Python subprocess (offline, high-quality)
+- **Browser**: Web Speech API fallback (Chrome, Edge, Safari)
 - Real-time interim results during speech
 - Automatic transcript normalization (e.g., "1:20 BPM" → "120 BPM")
-- Continuous listening mode with proper segment combination
+- Pre-warming to avoid first-press latency
+- Async submit flow with `pendingSubmitRef` for native STT
+
+### 4b. Electron Layer
+Location: `electron/`
+
+- **main.ts** - Main process with IPC handlers for STT and MIDI subprocesses
+- **preload.ts** - Secure bridge exposing `window.electronAPI`
+
+**IPC Channels**:
+- `stt:start`, `stt:stop`, `stt:prewarm` - Native STT control
+- `stt:final`, `stt:recording`, `stt:error` - STT events to renderer
+- `midi:spawn`, `midi:stop`, `midi:command` - Virtual MIDI control
 
 ### 5. Database Layer
 Location: `src/database/`
@@ -61,18 +74,25 @@ Location: `src/database/`
 ### 6. UI Layer
 Location: `src/ui/`
 
-- **AppShell.tsx** - Main shell that manages machine instance (3-column layout)
+- **AppShell.tsx** - Main shell that manages machine instance, routes voice intents
+- **views/**
+  - **ProductionView.tsx** - Primary interface with nebula, voice input, chat panels
+  - **DevView.tsx** - Development/debugging interface with all panels visible
 - **panels/** - Individual UI panels (thin clients, no business logic)
-  - **MicButton.tsx** - Push-to-talk microphone with spacebar hotkey
+  - **ChatLogPanel.tsx** - User message history with text input
+  - **AnimalFeedPanel.tsx** - Animal's response history
+  - **MicButton.tsx** - Push-to-talk microphone (used in DevView)
   - **VoiceConsole.tsx** - Preset buttons and voice input
   - **SearchLogPanel.tsx** - Search results display
   - **LogsPanel.tsx** - Voice log/history
   - **StatusPanel.tsx** - Current state display
   - **CandidatesPanel.tsx** - A/B/C groove selection
+- **effects/**
+  - **TalkingNebula.tsx** - Animated 3D nebula that responds to state
 
 **Rule**: UI components only send events and display state. No business logic.
 
-**Layout**: 3-column grid (Input | Widgets | Voice Log)
+**Views**: Tab-switchable between Production (cosmic studio) and Dev (debug panels)
 
 ## State Hierarchy
 
@@ -325,20 +345,47 @@ During audition, when groove B starts playing, the system pre-computes search re
 
 ## Speech-to-Text (STT)
 
-### Browser Support
+### Dual-Mode STT
 
-- **Chrome**: Full support (SpeechRecognition)
-- **Edge**: Full support (SpeechRecognition)
-- **Safari**: Full support (webkitSpeechRecognition)
-- **Firefox**: Limited/no support
+The app supports two STT backends:
 
-### MicButton Component
+- **Electron (Native)**: Uses Whisper via Python subprocess for offline, high-quality transcription
+- **Browser**: Uses Web Speech API (Chrome, Edge, Safari)
 
-Push-to-talk interface with multiple input methods:
+The adapter auto-detects the environment and uses the appropriate backend.
 
-- **Hold Spacebar**: Primary method for voice input
-- **Click and Hold**: Mouse/touch alternative
-- **Release to Submit**: Stops recording and sends transcript
+### Electron Native STT Architecture
+
+```
+ProductionView → sttAdapter → IPC → electron/main.ts → Python subprocess (stt_whisper.py) → Whisper
+```
+
+Key files:
+- `src/adapters/sttAdapter.ts` - Unified STT interface
+- `electron/main.ts` - IPC handlers for STT subprocess
+- `_logic-automation/stt_whisper.py` - Whisper-based transcription
+
+### Push-to-Talk Flow (Production View)
+
+1. **Hold Spacebar** → `startRecording()` → STT starts recording
+2. **Speak** → Interim results shown in live transcript
+3. **Release Spacebar** → `stopRecording()` sets `pendingSubmitRef = true`
+4. **STT transcribes** → FINAL result arrives via IPC
+5. **handleResult()** sees pending flag → submits transcript → resets state
+
+**Important**: Native STT is async. The transcript arrives via IPC event AFTER key release, so we use a `pendingSubmitRef` flag to submit when FINAL arrives.
+
+### STT Pre-warming
+
+To avoid lag on first spacebar press, STT is pre-warmed on component mount:
+
+```typescript
+useEffect(() => {
+  if (supported) prewarmSTT();
+}, [supported]);
+```
+
+This loads the Whisper model in the background before the user presses spacebar.
 
 ### Transcript Processing
 
@@ -346,12 +393,9 @@ Push-to-talk interface with multiple input methods:
    - "1:20 BPM" → "120 BPM"
    - "1:00 bpm" → "100 bpm"
 
-2. **Segment Combination**: Web Speech API sends multiple segments
-   - Final + interim segments combined for complete transcript
-   - Fallback to interim if no final received (short utterances)
-
-3. **Logging Delay**: 1.5 second delay before logging interim results
-   - Prevents partial/incomplete transcripts in log
+2. **Async Submission**: For native STT, transcript is submitted when FINAL event arrives
+   - `pendingSubmitRef` tracks whether we're waiting to submit
+   - Prevents race condition between key release and transcription
 
 ### Voice Command Matching
 
@@ -494,10 +538,14 @@ Selection phrases in `aliases.ts` support many variations:
 ## Development Commands
 
 ```bash
-npm run dev      # Start dev server (http://localhost:5173)
-npm run build    # Production build
-npm run lint     # Run ESLint
+npm run dev           # Browser dev server (http://localhost:5173)
+npm run electron:dev  # Electron dev mode (recommended for full features)
+npm run build         # Production build
+npm run electron:build # Electron production build
+npm run lint          # Run ESLint
 ```
+
+**Note**: Use `electron:dev` for testing voice features - native STT only works in Electron.
 
 ## Environment Variables
 
@@ -649,10 +697,13 @@ All voice lines in `responseBank.ts` should reflect this personality.
 - ✅ Session tempo tracking and adjustment
 - ✅ Replay functionality (all/single groove)
 - ✅ "More options" with exclusion list and intro acknowledgement
-- ✅ Browser speech recognition (Web Speech API)
-- ✅ Push-to-talk with spacebar hotkey
 - ✅ Preloaded search results for instant response
-- ✅ 3-column UI layout
 - ✅ Time signature parsing (4/4, 4:4, "4 4", "four four")
 - ✅ Selection phrase collision handling ("let's go with..." vs "let's go")
 - ✅ Animal personality voice lines (dude/bro style)
+- ✅ Electron app with native Whisper STT
+- ✅ Push-to-talk with spacebar hotkey (async submit on FINAL)
+- ✅ STT pre-warming for fast first response
+- ✅ Production view with animated nebula
+- ✅ Chat history panels (user messages + Animal responses)
+- ✅ Tab-switchable Dev/Production views

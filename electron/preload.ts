@@ -313,6 +313,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   /**
+   * Pre-warm STT (load Whisper model in background)
+   */
+  prewarmSTT: async (args: { pythonPath: string; controllerPath: string }): Promise<MidiResult> => {
+    return ipcRenderer.invoke('stt:prewarm', args)
+  },
+
+  /**
    * Remove all STT event listeners
    */
   removeAllSTTListeners: (): void => {
@@ -370,6 +377,7 @@ declare global {
       onSTTStopped: (callback: STTStoppedCallback) => void
       onSTTError: (callback: STTErrorCallback) => void
       openSTTSettings: (args: { pythonPath: string; controllerPath: string }) => Promise<MidiResult>
+      prewarmSTT: (args: { pythonPath: string; controllerPath: string }) => Promise<MidiResult>
       removeAllSTTListeners: () => void
       // Platform info
       isElectron: true

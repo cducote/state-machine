@@ -58,7 +58,16 @@ export const animalMachine = setup({
   id: 'animalVoiceFlow',
   context: initialContext,
   initial: 'idleArmed',
-  
+
+  // Global event handlers - run in any state without changing state
+  on: {
+    // Store all utterances for chat history display
+    // This is a "self-transition" that just runs an action without changing state
+    VOICE_UTTERANCE: {
+      actions: ['storeUtterance'],
+    },
+  },
+
   states: {
     // ========================================================================
     // IDLE ARMED - Animal is on but not actively listening

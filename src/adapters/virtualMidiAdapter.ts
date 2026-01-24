@@ -50,6 +50,7 @@ interface MidiBarChange {
 }
 
 interface ElectronAPI {
+  // MIDI methods
   spawnMidi: (args: MidiSpawnArgs) => Promise<MidiResult>;
   stopMidi: () => Promise<MidiResult>;
   sendMidiCommand: (command: string) => Promise<MidiResult>;
@@ -62,6 +63,21 @@ interface ElectronAPI {
   removeAllMidiListeners: () => void;
   isElectron: true;
   platform: NodeJS.Platform;
+
+  // STT methods
+  checkSTT: (args: { pythonPath: string; controllerPath: string }) => Promise<MidiResult & { available?: boolean }>;
+  startSTT: (args: { pythonPath: string; controllerPath: string }) => Promise<MidiResult>;
+  stopSTT: () => Promise<MidiResult>;
+  isSTTRunning: () => Promise<{ running: boolean }>;
+  onSTTInterim: (callback: (data: { transcript: string }) => void) => void;
+  onSTTFinal: (callback: (data: { transcript: string }) => void) => void;
+  onSTTReady: (callback: () => void) => void;
+  onSTTRecording: (callback: () => void) => void;
+  onSTTStopped: (callback: () => void) => void;
+  onSTTError: (callback: (data: { error: string }) => void) => void;
+  openSTTSettings: (args: { pythonPath: string; controllerPath: string }) => Promise<MidiResult>;
+  prewarmSTT?: (args: { pythonPath: string; controllerPath: string }) => Promise<MidiResult>;
+  removeAllSTTListeners: () => void;
 }
 
 declare global {

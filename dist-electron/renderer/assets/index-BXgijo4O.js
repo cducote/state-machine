@@ -44963,6 +44963,14 @@ const animalMachine = setup({
   id: "animalVoiceFlow",
   context: initialContext,
   initial: "idleArmed",
+  // Global event handlers - run in any state without changing state
+  on: {
+    // Store all utterances for chat history display
+    // This is a "self-transition" that just runs an action without changing state
+    VOICE_UTTERANCE: {
+      actions: ["storeUtterance"]
+    }
+  },
   states: {
     // ========================================================================
     // IDLE ARMED - Animal is on but not actively listening
@@ -46454,7 +46462,7 @@ function routeUtterance(text, stateValue, _context2) {
     unclear: "UNCLEAR_UTTERANCE",
     unknown: ""
   };
-  const tempoValue = intent === "set_tempo" ? extractSetTempo(text) : void 0;
+  const tempoValue = intent === "set_tempo" ? extractSetTempo(text) ?? void 0 : void 0;
   return {
     intent,
     originalText: text,
@@ -47081,6 +47089,37 @@ function initRecognition() {
   };
   return true;
 }
+async function prewarmSTT() {
+  console.log("[STT] Pre-warming STT system...");
+  if (useNativeSTT || isElectronEnvironment()) {
+    useNativeSTT = true;
+    const api = window.electronAPI;
+    if (!api) {
+      console.log("[STT] Electron API not available, skipping prewarm");
+      return false;
+    }
+    initNativeSTT();
+    try {
+      console.log("[STT] Pre-warming native STT process...");
+      const result = await api.prewarmSTT?.(NATIVE_STT_CONFIG);
+      if (result?.success) {
+        console.log("[STT] Native STT pre-warmed successfully");
+        return true;
+      } else {
+        console.log("[STT] Native STT prewarm not available or failed");
+        return false;
+      }
+    } catch (error2) {
+      console.log("[STT] Native STT prewarm failed:", error2);
+      return false;
+    }
+  }
+  const success = initRecognition();
+  if (success) {
+    console.log("[STT] Web Speech API pre-warmed successfully");
+  }
+  return success;
+}
 function startListening(cbs) {
   if (useNativeSTT || isElectronEnvironment()) {
     useNativeSTT = true;
@@ -47152,6 +47191,15 @@ function MicButton({
   reactExports.useEffect(() => {
     isListeningRef.current = isListening2;
   }, [isListening2]);
+  reactExports.useLayoutEffect(() => {
+    const preventSpaceScroll = (e2) => {
+      if (e2.code === "Space" && !(e2.target instanceof HTMLInputElement) && !(e2.target instanceof HTMLTextAreaElement)) {
+        e2.preventDefault();
+      }
+    };
+    document.addEventListener("keydown", preventSpaceScroll, { capture: true });
+    return () => document.removeEventListener("keydown", preventSpaceScroll, { capture: true });
+  }, []);
   const handleResult = reactExports.useCallback((result) => {
     const elapsed = Date.now() - listenStartTimeRef.current;
     const shouldLog = elapsed >= LOGGING_DELAY_MS;
@@ -47227,11 +47275,11 @@ function MicButton({
       e2.preventDefault();
       stopRecording();
     };
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("keydown", handleKeyDown, { capture: true });
+    window.addEventListener("keyup", handleKeyUp, { capture: true });
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("keydown", handleKeyDown, { capture: true });
+      window.removeEventListener("keyup", handleKeyUp, { capture: true });
     };
   }, [disabled, supported, startRecording, stopRecording]);
   if (!supported) {
@@ -105687,14 +105735,24 @@ function ProductionView({ stateValue, context: context2, onSubmitMessage }) {
   reactExports.useEffect(() => {
     isListeningRef.current = isListening2;
   }, [isListening2]);
+  reactExports.useEffect(() => {
+    if (supported) {
+      console.log("[ProductionView] Pre-warming STT...");
+      prewarmSTT().then((ready) => {
+        console.log("[ProductionView] STT pre-warm complete:", ready);
+      });
+    }
+  }, [supported]);
   const lastUpdateRef = reactExports.useRef(0);
   const pendingTextRef = reactExports.useRef("");
   const updateTimeoutRef = reactExports.useRef(null);
   const handleResult = reactExports.useCallback((result) => {
+    console.log("[ProductionView] handleResult:", result.isFinal ? "FINAL" : "interim", result.transcript);
     if (result.isFinal) {
       finalTranscriptRef.current += (finalTranscriptRef.current ? " " : "") + result.transcript;
       lastInterimRef.current = "";
       pendingTextRef.current = finalTranscriptRef.current;
+      console.log("[ProductionView] Updated finalTranscriptRef:", finalTranscriptRef.current);
       setInterimText(finalTranscriptRef.current);
     } else {
       const combined = finalTranscriptRef.current ? `${finalTranscriptRef.current} ${result.transcript}` : result.transcript;
@@ -105726,14 +105784,24 @@ function ProductionView({ stateValue, context: context2, onSubmitMessage }) {
     });
   }, [supported, handleResult]);
   const stopRecording = reactExports.useCallback(() => {
+    console.log("[ProductionView] stopRecording called");
+    console.log("[ProductionView] finalTranscriptRef:", finalTranscriptRef.current);
+    console.log("[ProductionView] lastInterimRef:", lastInterimRef.current);
+    console.log("[ProductionView] pendingTextRef:", pendingTextRef.current);
     stopListening();
     let transcript = finalTranscriptRef.current.trim();
     if (!transcript && lastInterimRef.current) {
       transcript = lastInterimRef.current.trim();
     }
-    console.log("[ProductionView] stopRecording - transcript:", transcript);
+    if (!transcript && pendingTextRef.current) {
+      transcript = pendingTextRef.current.trim();
+    }
+    console.log("[ProductionView] stopRecording - final transcript:", transcript);
     if (transcript) {
+      console.log("[ProductionView] Calling onSubmitMessage with:", transcript);
       onSubmitMessage(transcript);
+    } else {
+      console.log("[ProductionView] No transcript to submit!");
     }
     setIsListening(false);
     setInterimText("");
@@ -105884,6 +105952,7 @@ function AppShell() {
     addLog("system", `State → ${currentState}`);
   }, [currentState]);
   const handleVoiceButton = (button) => {
+    console.log("[AppShell] handleVoiceButton called with:", button.utterance);
     if (button.utterance === "__BARGE_IN__") {
       addLog("event", "BARGE_IN");
       send({ type: "BARGE_IN" });
@@ -105895,12 +105964,18 @@ function AppShell() {
       return;
     }
     addLog("utterance", `"${button.utterance}"`);
+    console.log("[AppShell] Sending VOICE_UTTERANCE to store in chat history");
+    send({ type: "VOICE_UTTERANCE", text: button.utterance });
+    console.log("[AppShell] Routing utterance:", button.utterance);
     const result = routeUtterance(button.utterance, state2.value);
+    console.log("[AppShell] routeUtterance result:", result);
     addLog("intent", `→ ${result.intent} (${result.confidence})`);
     if (result.blocked) {
+      console.log("[AppShell] Intent BLOCKED:", result.blockedReason);
       addLog("blocked", result.blockedReason || "Blocked in current state");
       return;
     }
+    console.log("[AppShell] Intent NOT blocked, processing:", result.intent);
     switch (result.intent) {
       case "wake":
         addLog("event", "WAKE");
@@ -106035,6 +106110,8 @@ function AppShell() {
     addLog("system", listening ? "[STT] Listening started" : "[STT] Listening stopped");
   };
   const handleSubmitMessage = (text) => {
+    console.log("[AppShell] handleSubmitMessage called with:", text);
+    console.log("[AppShell] Current state:", currentState);
     const button = {
       utterance: text
     };

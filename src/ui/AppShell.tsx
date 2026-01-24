@@ -88,7 +88,10 @@ export function AppShell() {
     // Log utterance
     addLog('utterance', `"${button.utterance}"`);
 
-    // Route the utterance
+    // Store the utterance in context for chat history display
+    send({ type: 'VOICE_UTTERANCE', text: button.utterance });
+
+    // Route the utterance to determine intent
     const result: RouteResult = routeUtterance(button.utterance, state.value, context);
 
     // Log intent

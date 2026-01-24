@@ -122,6 +122,8 @@ let sttSupportChecked = false; // Only check/log once
 let nativeListenersInitialized = false; // Only register listeners once
 let lastStartTime = 0; // Debounce protection
 const START_DEBOUNCE_MS = 300; // Minimum time between start calls
+let prewarmInProgress = false; // Prevent duplicate prewarm calls
+let prewarmComplete = false; // Track if prewarm finished
 
 // ============================================================================
 // ENVIRONMENT DETECTION
@@ -185,12 +187,10 @@ function initNativeSTT(): void {
   if (!api) return;
 
   nativeListenersInitialized = true;
-  console.log('[STT Native] Initializing listeners (one-time)');
 
   // Register callbacks
   api.onSTTInterim((data) => {
     const normalizedTranscript = normalizeTranscript(data.transcript);
-    console.log('[STT Native] Interim:', normalizedTranscript);
     callbacks?.onResult({
       transcript: normalizedTranscript,
       confidence: 0.8,
@@ -200,7 +200,6 @@ function initNativeSTT(): void {
 
   api.onSTTFinal((data) => {
     const normalizedTranscript = normalizeTranscript(data.transcript);
-    console.log('[STT Native] Final:', normalizedTranscript);
     callbacks?.onResult({
       transcript: normalizedTranscript,
       confidence: 0.95,
@@ -210,28 +209,24 @@ function initNativeSTT(): void {
 
   api.onSTTReady(() => {
     // Model is loaded and warm - don't call onStart here, wait for recording
-    console.log('[STT Native] Model ready (warm)');
   });
 
   api.onSTTRecording(() => {
-    // Recording started - NOW call onStart for instant UI feedback
-    console.log('[STT Native] Recording started');
+    // Recording started - call onStart for UI feedback
     isListening = true;
     callbacks?.onStart();
   });
 
   api.onSTTStopped(() => {
-    console.log('[STT Native] Stopped');
     isListening = false;
     callbacks?.onEnd();
   });
 
   api.onSTTError((data) => {
-    console.error('[STT Native] Error:', data.error);
+    console.error('[STT] Error:', data.error);
 
     // If permission error, auto-open settings
     if (data.error.includes('permission') || data.error.includes('Permission')) {
-      console.log('[STT Native] Opening System Settings for permission...');
       api.openSTTSettings(NATIVE_STT_CONFIG).catch(console.error);
       callbacks?.onError('Speech permission required. Please enable in System Settings and try again.');
     } else {
@@ -255,13 +250,11 @@ async function startNativeSTT(cbs: STTCallbacks): Promise<boolean> {
   // Debounce rapid start calls
   const now = Date.now();
   if (now - lastStartTime < START_DEBOUNCE_MS) {
-    console.log('[STT Native] Debounced - too soon since last start');
     return false;
   }
   lastStartTime = now;
 
   if (isListening) {
-    console.log('[STT Native] Already listening');
     return true;
   }
 
@@ -276,7 +269,7 @@ async function startNativeSTT(cbs: STTCallbacks): Promise<boolean> {
     }
     return true;
   } catch (error) {
-    console.error('[STT Native] Failed to start:', error);
+    console.error('[STT] Failed to start:', error);
     cbs.onError('Failed to start native speech recognition');
     return false;
   }
@@ -290,14 +283,12 @@ async function stopNativeSTT(): Promise<void> {
   if (!api) return;
 
   // Always try to stop, even if isListening is false
-  // (the process might still be running)
-  console.log('[STT Native] Stopping...');
   isListening = false;
 
   try {
     await api.stopSTT();
   } catch (error) {
-    console.error('[STT Native] Failed to stop:', error);
+    console.error('[STT] Failed to stop:', error);
   }
 }
 
@@ -324,13 +315,11 @@ function initRecognition(): boolean {
 
   // Event handlers
   recognition.onstart = () => {
-    console.log('[STT] Started listening');
     isListening = true;
     callbacks?.onStart();
   };
 
   recognition.onend = () => {
-    console.log('[STT] Stopped listening');
     isListening = false;
     callbacks?.onEnd();
   };
@@ -368,7 +357,6 @@ function initRecognition(): boolean {
         isFinal: allFinal,
       };
 
-      console.log('[STT]', `"${sttResult.transcript}"`);
       callbacks?.onResult(sttResult);
     }
   };
@@ -398,6 +386,50 @@ function initRecognition(): boolean {
 // ============================================================================
 
 /**
+ * Pre-warm STT system for faster first response
+ * - In Electron: Initializes listeners and starts Python process in background
+ * - In Browser: Creates the SpeechRecognition object
+ *
+ * Call this on component mount to avoid lag on first spacebar press.
+ * Returns a promise that resolves when STT is ready.
+ */
+export async function prewarmSTT(): Promise<boolean> {
+  // Prevent duplicate calls
+  if (prewarmComplete) return true;
+  if (prewarmInProgress) return true;
+  prewarmInProgress = true;
+
+  if (useNativeSTT || isElectronEnvironment()) {
+    useNativeSTT = true;
+    const api = window.electronAPI;
+    if (!api) {
+      prewarmInProgress = false;
+      return false;
+    }
+
+    // Initialize listeners (idempotent - only runs once)
+    initNativeSTT();
+
+    // Start the Python process to load the Whisper model
+    try {
+      const result = await api.prewarmSTT?.(NATIVE_STT_CONFIG);
+      prewarmComplete = result?.success ?? false;
+      prewarmInProgress = false;
+      return prewarmComplete;
+    } catch (error) {
+      prewarmInProgress = false;
+      return false;
+    }
+  }
+
+  // For Web Speech API, just initialize the recognition object
+  const success = initRecognition();
+  prewarmComplete = success;
+  prewarmInProgress = false;
+  return success;
+}
+
+/**
  * Start listening for speech
  * Uses native STT in Electron, Web Speech API in browser
  */
@@ -419,7 +451,6 @@ export function startListening(cbs: STTCallbacks): boolean {
   }
 
   if (isListening) {
-    console.log('[STT] Already listening');
     return true;
   }
 

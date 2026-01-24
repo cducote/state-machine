@@ -662,7 +662,7 @@ export function routeUtterance(
   };
   
   // Extract tempo value if this is a set_tempo intent
-  const tempoValue = intent === 'set_tempo' ? extractSetTempo(text) : undefined;
+  const tempoValue = intent === 'set_tempo' ? extractSetTempo(text) ?? undefined : undefined;
 
   return {
     intent,

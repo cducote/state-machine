@@ -223,6 +223,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
     return ipcRenderer.invoke("stt:open-settings", args);
   },
   /**
+   * Pre-warm STT (load Whisper model in background)
+   */
+  prewarmSTT: async (args) => {
+    return ipcRenderer.invoke("stt:prewarm", args);
+  },
+  /**
    * Remove all STT event listeners
    */
   removeAllSTTListeners: () => {

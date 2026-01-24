@@ -82,8 +82,6 @@ ipcMain.handle('midi:spawn', async (event, args: {
   loop?: boolean
   port?: string
 }) => {
-  console.log('[Main] midi:spawn called with:', args)
-
   // Kill existing process if any
   if (midiProcess) {
     midiProcess.kill()
@@ -110,8 +108,6 @@ ipcMain.handle('midi:spawn', async (event, args: {
     cmdArgs.push('--port', args.port)
   }
 
-  console.log('[Main] Spawning:', args.pythonPath, cmdArgs.join(' '))
-
   try {
     midiProcess = spawn(args.pythonPath, cmdArgs, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -120,7 +116,6 @@ ipcMain.handle('midi:spawn', async (event, args: {
     // Forward stdout to renderer for bar/beat tracking
     midiProcess.stdout?.on('data', (data: Buffer) => {
       const output = data.toString()
-      console.log('[Main] MIDI stdout:', output.trim())
 
       // Parse "Bar X, Beat Y" pattern
       const match = output.match(/Bar\s+(\d+),\s*Beat\s+(\d+)/i)
@@ -132,24 +127,23 @@ ipcMain.handle('midi:spawn', async (event, args: {
 
       // Detect "Completed 24 bars" message
       if (output.includes('Completed 24 bars') || output.includes('Completed')) {
-        console.log('[Main] Detected playback complete')
         event.sender.send('midi:playback-complete', {})
       }
     })
 
     midiProcess.stderr?.on('data', (data: Buffer) => {
-      console.error('[Main] MIDI stderr:', data.toString())
+      const msg = data.toString().trim()
+      if (msg) console.error('[MIDI]', msg)
       event.sender.send('midi:error', { error: data.toString() })
     })
 
     midiProcess.on('close', (code) => {
-      console.log(`[Main] MIDI process exited with code ${code}`)
       event.sender.send('midi:closed', { code })
       midiProcess = null
     })
 
     midiProcess.on('error', (err) => {
-      console.error('[Main] MIDI process error:', err)
+      console.error('[MIDI] Process error:', err.message)
       event.sender.send('midi:error', { error: err.message })
       midiProcess = null
     })
@@ -157,7 +151,7 @@ ipcMain.handle('midi:spawn', async (event, args: {
     return { success: true }
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Unknown error'
-    console.error('[Main] Failed to spawn MIDI process:', error)
+    console.error('[MIDI] Failed to spawn:', error)
     return { success: false, error }
   }
 })
@@ -166,10 +160,7 @@ ipcMain.handle('midi:spawn', async (event, args: {
  * Stop the Python MIDI controller
  */
 ipcMain.handle('midi:stop', async () => {
-  console.log('[Main] midi:stop called')
-
   if (!midiProcess) {
-    console.log('[Main] No MIDI process to stop')
     return { success: true }
   }
 
@@ -189,7 +180,7 @@ ipcMain.handle('midi:stop', async () => {
     return { success: true }
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Unknown error'
-    console.error('[Main] Failed to stop MIDI process:', error)
+    console.error('[MIDI] Failed to stop:', error)
 
     // Force kill
     if (midiProcess) {
@@ -205,8 +196,6 @@ ipcMain.handle('midi:stop', async () => {
  * Send a command to the running MIDI process (e.g., BPM change)
  */
 ipcMain.handle('midi:command', async (_, command: string) => {
-  console.log('[Main] midi:command:', command)
-
   if (!midiProcess) {
     return { success: false, error: 'No MIDI process running' }
   }
@@ -227,8 +216,6 @@ ipcMain.handle('midi:list-ports', async (_, args: {
   pythonPath: string
   controllerPath: string
 }) => {
-  console.log('[Main] midi:list-ports called')
-
   return new Promise((resolve) => {
     const proc = spawn(args.pythonPath, [
       args.controllerPath,
@@ -304,17 +291,15 @@ async function ensureSTTWarm(event: Electron.IpcMainInvokeEvent, args: {
   sttEventSender = event.sender
 
   return new Promise((resolve) => {
-    console.log('[Main] Starting warm STT process...')
     const cmdArgs = [args.controllerPath, 'start']
 
     sttProcess = spawn(args.pythonPath, cmdArgs, {
       stdio: ['pipe', 'pipe', 'pipe'],
     })
 
-    // Handle stdout
+    // Handle stdout - parse protocol messages
     sttProcess.stdout?.on('data', (data: Buffer) => {
       const output = data.toString().trim()
-      console.log('[Main] STT stdout:', output)
 
       for (const line of output.split('\n')) {
         if (line.startsWith('READY:')) {
@@ -335,25 +320,26 @@ async function ensureSTTWarm(event: Electron.IpcMainInvokeEvent, args: {
       }
     })
 
-    // Handle stderr (debug messages)
+    // Handle stderr (only log errors, not debug messages)
     sttProcess.stderr?.on('data', (data: Buffer) => {
-      const output = data.toString()
-      if (output.includes('DEBUG:')) {
-        console.log('[Main] STT debug:', output.trim())
-      } else {
-        console.error('[Main] STT stderr:', output)
+      const output = data.toString().trim()
+      // Skip debug messages and model loading info
+      if (!output.includes('DEBUG:') && !output.includes('UserWarning') && output.length > 0) {
+        console.error('[STT]', output)
       }
     })
 
     sttProcess.on('close', (code) => {
-      console.log(`[Main] STT process exited with code ${code}`)
+      if (code !== 0 && code !== null) {
+        console.error('[STT] Process exited with code', code)
+      }
       sttProcess = null
       sttReady = false
       sttEventSender?.send('stt:stopped', {})
     })
 
     sttProcess.on('error', (err) => {
-      console.error('[Main] STT process error:', err)
+      console.error('[STT] Process error:', err.message)
       sttProcess = null
       sttReady = false
       resolve(false)
@@ -362,7 +348,7 @@ async function ensureSTTWarm(event: Electron.IpcMainInvokeEvent, args: {
     // Timeout if READY not received
     setTimeout(() => {
       if (!sttReady) {
-        console.error('[Main] STT warm-up timeout')
+        console.error('[STT] Warm-up timeout')
         resolve(false)
       }
     }, 15000)
@@ -376,8 +362,6 @@ ipcMain.handle('stt:check', async (_, args: {
   pythonPath: string
   controllerPath: string
 }) => {
-  console.log('[Main] stt:check called')
-
   return new Promise((resolve) => {
     const cmdArgs = [args.controllerPath, 'check']
     const proc = spawn(args.pythonPath, cmdArgs)
@@ -414,8 +398,6 @@ ipcMain.handle('stt:start', async (event, args: {
   pythonPath: string
   controllerPath: string
 }) => {
-  console.log('[Main] stt:start called')
-
   // Ensure STT process is warm
   const isWarm = await ensureSTTWarm(event, args)
   if (!isWarm) {
@@ -424,7 +406,6 @@ ipcMain.handle('stt:start', async (event, args: {
 
   // Send record command
   if (sttProcess && sttProcess.stdin) {
-    console.log('[Main] Sending record command')
     sttProcess.stdin.write('record\n')
     return { success: true }
   }
@@ -436,16 +417,12 @@ ipcMain.handle('stt:start', async (event, args: {
  * Stop recording (warm mode - sends 'stop' command, process stays alive)
  */
 ipcMain.handle('stt:stop', async () => {
-  console.log('[Main] stt:stop called')
-
   if (!sttProcess || sttProcess.killed) {
-    console.log('[Main] No STT process running')
     return { success: true }
   }
 
   // Send stop command (process stays warm, just stops recording and transcribes)
   if (sttProcess.stdin) {
-    console.log('[Main] Sending stop command')
     sttProcess.stdin.write('stop\n')
     return { success: true }
   }
@@ -461,13 +438,25 @@ ipcMain.handle('stt:is-running', async () => {
 })
 
 /**
+ * Pre-warm STT (load model without starting recording)
+ * Called on app mount for faster first response
+ */
+ipcMain.handle('stt:prewarm', async (event, args: {
+  pythonPath: string
+  controllerPath: string
+}) => {
+  // Just warm up the process without recording
+  const isWarm = await ensureSTTWarm(event, args)
+  return { success: isWarm, error: isWarm ? undefined : 'Failed to pre-warm STT process' }
+})
+
+/**
  * Open System Settings for Speech Recognition permission
  */
 ipcMain.handle('stt:open-settings', async (_, args: {
   pythonPath: string
   controllerPath: string
 }) => {
-  console.log('[Main] Opening Speech Recognition settings')
 
   return new Promise((resolve) => {
     // Support both Swift binary and Python

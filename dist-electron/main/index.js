@@ -308,6 +308,15 @@ ipcMain.handle("stt:stop", async () => {
 ipcMain.handle("stt:is-running", async () => {
   return { running: sttProcess !== null && !sttProcess.killed };
 });
+ipcMain.handle("stt:prewarm", async (event, args) => {
+  console.log("[Main] stt:prewarm called");
+  const isWarm = await ensureSTTWarm(event, args);
+  if (isWarm) {
+    console.log("[Main] STT pre-warmed successfully");
+    return { success: true };
+  }
+  return { success: false, error: "Failed to pre-warm STT process" };
+});
 ipcMain.handle("stt:open-settings", async (_, args) => {
   console.log("[Main] Opening Speech Recognition settings");
   return new Promise((resolve) => {

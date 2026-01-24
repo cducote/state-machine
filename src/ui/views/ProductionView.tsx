@@ -20,6 +20,7 @@ import {
   startListening,
   stopListening,
   isSTTSupported,
+  prewarmSTT,
   type STTResult,
 } from '../../adapters/sttAdapter';
 
@@ -69,10 +70,18 @@ export function ProductionView({ stateValue, context, onSubmitMessage }: Product
   const isListeningRef = useRef(false);
   const startRecordingRef = useRef<() => void>(() => {});
   const stopRecordingRef = useRef<() => void>(() => {});
+  const pendingSubmitRef = useRef(false); // Flag to submit when FINAL arrives
 
   useEffect(() => {
     isListeningRef.current = isListening;
   }, [isListening]);
+
+  // Pre-warm STT on mount for faster first response
+  useEffect(() => {
+    if (supported) {
+      prewarmSTT();
+    }
+  }, [supported]);
 
   // Throttle interim updates for performance
   const lastUpdateRef = useRef(0);
@@ -87,6 +96,20 @@ export function ProductionView({ stateValue, context, onSubmitMessage }: Product
       lastInterimRef.current = '';
       pendingTextRef.current = finalTranscriptRef.current;
       setInterimText(finalTranscriptRef.current);
+
+      // If we're waiting to submit (user released spacebar), do it now
+      if (pendingSubmitRef.current) {
+        pendingSubmitRef.current = false;
+        const transcript = finalTranscriptRef.current.trim();
+        if (transcript) {
+          onSubmitMessage(transcript);
+        }
+        // Reset state regardless of whether we had a transcript
+        setInterimText('');
+        finalTranscriptRef.current = '';
+        lastInterimRef.current = '';
+        pendingTextRef.current = '';
+      }
     } else {
       // Throttle interim updates to every 50ms for smoother display
       const combined = finalTranscriptRef.current
@@ -107,14 +130,17 @@ export function ProductionView({ stateValue, context, onSubmitMessage }: Product
         }, 50);
       }
     }
-  }, []);
+  }, [onSubmitMessage]);
 
   // Start listening
   const startRecording = useCallback(() => {
     if (!supported || isListeningRef.current) return;
 
+    // Reset all state
     finalTranscriptRef.current = '';
     lastInterimRef.current = '';
+    pendingTextRef.current = '';
+    pendingSubmitRef.current = false;
     setInterimText('');
 
     startListening({
@@ -127,26 +153,14 @@ export function ProductionView({ stateValue, context, onSubmitMessage }: Product
 
   // Stop listening and submit
   const stopRecording = useCallback(() => {
-    // Always try to stop and submit, even if isListening is already false
-    // (native STT might have called onEnd before button release)
+    // Mark that we want to submit when FINAL arrives
+    pendingSubmitRef.current = true;
+
+    // Tell STT to stop (will trigger transcription and FINAL event)
     stopListening();
 
-    let transcript = finalTranscriptRef.current.trim();
-    if (!transcript && lastInterimRef.current) {
-      transcript = lastInterimRef.current.trim();
-    }
-
-    console.log('[ProductionView] stopRecording - transcript:', transcript);
-
-    if (transcript) {
-      onSubmitMessage(transcript);
-    }
-
     setIsListening(false);
-    setInterimText('');
-    finalTranscriptRef.current = '';
-    lastInterimRef.current = '';
-  }, [onSubmitMessage]);
+  }, []);
 
   // Keep refs in sync with callbacks
   useEffect(() => {
