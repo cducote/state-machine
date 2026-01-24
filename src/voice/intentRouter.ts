@@ -140,14 +140,18 @@ const REQUEST_TEMPO_PHRASES = [
   "what's the tempo",
   'whats the tempo',
   'what is the tempo',
+  'what tempo',
   'tell me the tempo',
   'what tempo is it',
   'what tempo are we at',
   'what bpm is it',
   "what's the bpm",
   'whats the bpm',
+  'what bpm',
   'current bpm',
   'what bpm are we at',
+  'tempo please',
+  'the tempo',
 ];
 
 // BPM search adjustment phrases (different from tempo - adjusts the search filter)
@@ -299,7 +303,7 @@ const INTENT_VALID_STATES: Record<IntentType, string[]> = {
   new_session: ['idleArmed', 'idleListening', 'sessionActive', 'sessionActive.askingVibe', 'sessionActive.waitingForRequest', 'sessionActive.jamming', 'sessionActive.feedback'],
   end_session: ['idleListening', 'sessionActive', 'sessionActive.askingVibe', 'sessionActive.waitingForRequest', 'sessionActive.lookingUpGrooves', 'sessionActive.announceAudition', 'sessionActive.auditioning', 'sessionActive.unsureSelection', 'sessionActive.jamming', 'sessionActive.feedback'],
   stop: ['*'], // Always valid (global)
-  barge_in: ['sessionActive.auditioning', 'sessionActive.jamming', 'sessionActive.replayingOne'],
+  barge_in: ['sessionActive'], // Valid from any session substate
   request_prompt: ['sessionActive.waitingForRequest', 'sessionActive.feedback', 'sessionActive.clarifying', 'sessionActive.unsureSelection'],
   select_a: ['sessionActive.auditioning', 'sessionActive.unsureSelection', 'sessionActive.replayingOne', 'sessionActive.feedback'],
   select_b: ['sessionActive.auditioning', 'sessionActive.unsureSelection', 'sessionActive.replayingOne', 'sessionActive.feedback'],

@@ -63,6 +63,18 @@ Location: `electron/`
 - `stt:final`, `stt:recording`, `stt:error` - STT events to renderer
 - `midi:spawn`, `midi:stop`, `midi:command` - Virtual MIDI control
 
+### 4c. Python Automation Layer
+Location: `_logic-automation/`
+
+- **stt_whisper.py** - Whisper-based speech-to-text (offline, high-quality)
+- **virtual_midi_controller.py** - Virtual MIDI output for DAW integration
+- **venv/** - Python virtual environment with dependencies (whisper, pyobjc, etc.)
+
+**Requirements**:
+- Python 3.x with venv at `_logic-automation/venv/`
+- Whisper model (auto-downloads on first use)
+- macOS for virtual MIDI (uses CoreMIDI)
+
 ### 5. Database Layer
 Location: `src/database/`
 
@@ -148,7 +160,7 @@ speaking
 - `VOICE_UTTERANCE` - Raw voice input (processed by intentRouter)
 - `GROOVE_REQUEST` - Request groove search with description
 - `SELECT_GROOVE` - Choose groove A/B/C
-- `BARGE_IN` - Interrupt jamming, go to feedback state
+- `BARGE_IN` - Interrupt from any session state ("pause"), go to feedback
 - `STOP` - Reset to idleArmed
 
 ### Clarification Events
@@ -290,12 +302,13 @@ When running in browser (not Electron/Node.js), the adapter operates in simulati
 
 ### Post-Barge-In Flow
 
-When user sends `BARGE_IN` during jamming:
+User can say "pause" from **any session state** to interrupt:
 
-1. Machine transitions to `feedback` state (not `waitingForRequest`)
+1. Machine transitions to `feedback` state
 2. Animal asks: "What do you think? Should we change it?"
 3. User can:
    - Say "speed up" / "slow down" to adjust tempo
+   - Say "what tempo" to hear current BPM
    - Say "more options" / "play more like this" for new candidates
    - Make a new groove request
    - Select a groove to resume jamming
@@ -431,6 +444,7 @@ Selection phrases in `aliases.ts` support many variations:
 - Formal: "option a", "groove a", "select a"
 - Conversational: "let's go with the first one", "go with b", "letter c"
 - No-apostrophe variants: "lets go with a" (for STT compatibility)
+- STT homophones: "hey/eh/ay" → A, "be/bee" → B, "see/sea" → C
 
 ### Tempo Intents
 - `tempo_up` - "speed up", "faster"
@@ -649,7 +663,7 @@ All voice lines in `responseBank.ts` should reflect this personality.
 - Unclear utterances x2 → fallback buttons
 - 200 bars in jamming → auto-stop (safety)
 - STOP from anywhere → reset to idleArmed
-- BARGE_IN from jamming → feedback state (not waitingForRequest)
+- BARGE_IN ("pause") from any session state → feedback state
 - Missing BPM/power_hand → clarification loop
 - "More options" → excludes previous grooves from search
 
@@ -686,24 +700,35 @@ All voice lines in `responseBank.ts` should reflect this personality.
 
 ## Current Status
 
+### Core Features
 - ✅ XState v5 machine with hierarchical states
 - ✅ Voice intent routing with flexible STT matching
-- ✅ Groove search and audition flow
-- ✅ LLM narration with fallbacks
-- ✅ Playback actor with bar counting
+- ✅ Groove search and audition flow (A/B/C selection)
+- ✅ LLM narration with fallbacks (Ollama phi3:mini)
 - ✅ Required field validation (BPM, power_hand)
 - ✅ Clarification flow for missing fields
-- ✅ Feedback state after barge-in
 - ✅ Session tempo tracking and adjustment
 - ✅ Replay functionality (all/single groove)
-- ✅ "More options" with exclusion list and intro acknowledgement
+- ✅ "More options" with proper exclusion (no duplicates)
 - ✅ Preloaded search results for instant response
-- ✅ Time signature parsing (4/4, 4:4, "4 4", "four four")
-- ✅ Selection phrase collision handling ("let's go with..." vs "let's go")
-- ✅ Animal personality voice lines (dude/bro style)
-- ✅ Electron app with native Whisper STT
-- ✅ Push-to-talk with spacebar hotkey (async submit on FINAL)
+
+### Voice & STT
+- ✅ Electron app with native Whisper STT (offline, high-quality)
+- ✅ Push-to-talk with spacebar hotkey
+- ✅ Async submit flow (waits for FINAL transcript)
 - ✅ STT pre-warming for fast first response
-- ✅ Production view with animated nebula
-- ✅ Chat history panels (user messages + Animal responses)
+- ✅ STT homophones for A/B/C ("hey"→A, "see"→C, etc.)
+- ✅ BARGE_IN ("pause") works from any session state
+- ✅ Request tempo phrases ("what tempo", "current bpm")
+
+### UI
+- ✅ Production view with animated 3D nebula
+- ✅ Chat history panels (user + Animal messages)
 - ✅ Tab-switchable Dev/Production views
+- ✅ Scrollable chat panels (no page growth)
+- ✅ Animal personality voice lines (dude/bro style)
+
+### Integrations
+- ✅ Virtual MIDI output for DAW integration
+- ✅ Python subprocess management (Whisper, MIDI)
+- ✅ ElevenLabs TTS for Animal's voice

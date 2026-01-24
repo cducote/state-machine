@@ -424,7 +424,7 @@ export const animalMachine = setup({
     sessionActive: {
       description: 'Active jam session in progress.',
       initial: 'waitingForRequest',
-      
+
       // Events that can exit from any substate
       on: {
         NEW_SESSION: {
@@ -437,6 +437,11 @@ export const animalMachine = setup({
         STOP: {
           target: 'idleArmed',
           actions: ['resetContext'],
+        },
+        // BARGE_IN works from any session substate - goes to feedback
+        BARGE_IN: {
+          target: '.feedback',
+          actions: ['stopPlayback', 'respondToBargeIn'],
         },
       },
       
@@ -514,6 +519,7 @@ export const animalMachine = setup({
             input: ({ context }: { context: AnimalContext }) => ({
               prompt: context.requestPrompt || '',
               tempoBpm: context.tempoBpm,
+              excludeIds: context.excludedGrooveIds,
             }),
             onDone: [
               {

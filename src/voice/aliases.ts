@@ -40,6 +40,10 @@ export const SELECT_A_PHRASES: string[] = [
   'go with the first',
   // Phonetic variant
   'letter a',
+  // STT homophones (when "A" sounds like other words)
+  'hey',
+  'eh',
+  'ay',
 ];
 
 export const SELECT_B_PHRASES: string[] = [
@@ -71,6 +75,9 @@ export const SELECT_B_PHRASES: string[] = [
   'go with the second',
   // Phonetic variant
   'letter b',
+  // STT homophones (when "B" sounds like other words)
+  'be',
+  'bee',
 ];
 
 export const SELECT_C_PHRASES: string[] = [
@@ -102,6 +109,9 @@ export const SELECT_C_PHRASES: string[] = [
   'go with the third',
   // Phonetic variant
   'letter c',
+  // STT homophones (when "C" sounds like other words)
+  'see',
+  'sea',
 ];
 
 // ============================================================================

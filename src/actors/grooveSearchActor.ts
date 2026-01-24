@@ -31,6 +31,7 @@ export const DEFAULT_BPM_TOLERANCE = 15;
 interface SearchInput {
   prompt: string;
   tempoBpm?: number;
+  excludeIds?: number[];
 }
 
 /** Result from groove search actor */
@@ -112,10 +113,10 @@ function extractKeywords(prompt: string): string[] {
  * Groove search actor - finds candidate grooves based on user prompt
  */
 export const grooveSearchActor = fromPromise(async ({ input }: { input: SearchInput }) => {
-  const { prompt, tempoBpm } = input;
+  const { prompt, tempoBpm, excludeIds = [] } = input;
 
   console.log('[GrooveSearchActor] Searching for:', prompt);
-  console.log('[GrooveSearchActor] Total grooves in database:', getTotalGrooves());
+  console.log('[GrooveSearchActor] Excluding IDs:', excludeIds);
 
   // Brief delay for UX
   await delay(SEARCH_DELAY_MS);
@@ -138,28 +139,33 @@ export const grooveSearchActor = fromPromise(async ({ input }: { input: SearchIn
 
   console.log('[GrooveSearchActor] Parsed filter:', formatFilter(filter));
 
+  // Helper to filter out excluded IDs
+  const filterExcluded = (grooves: GrooveRecord[]) =>
+    grooves.filter(g => !excludeIds.includes(g.id));
+
   // Search for matching grooves with unique parent folders
   // This ensures variety by selecting grooves from different packs/families
-  let results = searchGroovesWithUniqueParents(filter, 3);
+  // Request more results to account for exclusions
+  let results = filterExcluded(searchGroovesWithUniqueParents(filter, 10)).slice(0, 3);
 
   // If no results, try with relaxed BPM tolerance
-  if (results.length === 0 && filter.bpm) {
-    console.log('[GrooveSearchActor] No results, trying nearest BPM...');
+  if (results.length < 3 && filter.bpm) {
+    console.log('[GrooveSearchActor] Not enough results, trying nearest BPM...');
     const { bpm, bpmTolerance, ...otherFilters } = filter;
-    results = findNearestBpm(bpm!, otherFilters, 3);
+    results = filterExcluded(findNearestBpm(bpm!, otherFilters, 10)).slice(0, 3);
   }
 
   // If still no results, try without part type filter
-  if (results.length === 0 && filter.partType) {
-    console.log('[GrooveSearchActor] No results, removing part type filter...');
+  if (results.length < 3 && filter.partType) {
+    console.log('[GrooveSearchActor] Not enough results, removing part type filter...');
     const { partType, ...otherFilters } = filter;
-    results = searchGrooves(otherFilters, 3);
+    results = filterExcluded(searchGrooves(otherFilters, 10)).slice(0, 3);
   }
 
   // If still no results, return some default grooves
-  if (results.length === 0) {
-    console.log('[GrooveSearchActor] No results, using defaults...');
-    results = searchGrooves({}, 3);
+  if (results.length < 3) {
+    console.log('[GrooveSearchActor] Not enough results, using defaults...');
+    results = filterExcluded(searchGrooves({}, 10)).slice(0, 3);
   }
 
   // Map to Candidate format with A/B/C IDs

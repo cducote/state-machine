@@ -469,10 +469,12 @@ export const initReplayBars = assign({
 
 export const excludeCurrentCandidates = assign({
   excludedGrooveIds: ({ context }: { context: AnimalContext }): number[] => {
-    // Get IDs from current searchLog candidates
-    if (context.searchLog) {
-      // For now, just track that we want to exclude - actual IDs would come from database
-      return [...context.excludedGrooveIds, ...[1, 2, 3]]; // Placeholder
+    // Get recordIds from current candidates to exclude them from future searches
+    if (context.candidates) {
+      const newIds = context.candidates
+        .map(c => c.recordId)
+        .filter((id): id is number => id !== undefined);
+      return [...context.excludedGrooveIds, ...newIds];
     }
     return context.excludedGrooveIds;
   },

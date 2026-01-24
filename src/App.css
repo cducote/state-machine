@@ -1336,6 +1336,7 @@ html, body {
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
+  overflow: hidden; /* Prevent panel from growing - let chat scroll internally */
 }
 
 /* ============================================================================
@@ -1779,6 +1780,7 @@ html, body {
   border-left: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
+  overflow: hidden; /* Prevent panel from growing - let feed scroll internally */
 }
 
 .animal-feed-panel {
