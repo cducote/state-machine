@@ -10,7 +10,7 @@
 import { fromPromise } from 'xstate';
 import type { Candidate } from '../machine/types';
 import { delay } from '../util/time';
-import { searchGrooves, searchGroovesWithUniqueParents, findNearestBpm, getTotalGrooves } from '../database/grooveQuery';
+import { searchGrooves, searchGroovesWithUniqueParents, findNearestBpm } from '../database/grooveQuery';
 import { parseVoiceCommand, formatFilter, applyDefaults } from '../database/grooveParser';
 import type { GrooveRecord, SearchLogData, SearchCandidate } from '../database/types';
 

@@ -31,6 +31,7 @@ import {
   tempoDownLines,
   moreOptionsLines,
   moreOptionsIntroLines,
+  getWhereAreWeResponse,
 } from '../voice/responseBank';
 import { parseVoiceCommand, applyDefaults } from '../database/grooveParser';
 import type { GrooveFilter } from '../database/types';
@@ -741,6 +742,186 @@ export const setVirtualMidiStopped = assign({
 });
 
 // ============================================================================
+// BPM QUERY ADJUSTMENT ACTIONS
+// ============================================================================
+
+// Adjust query BPM by a delta amount
+export const adjustQueryBpm = assign({
+  requestPrompt: ({ context, event }: { context: AnimalContext; event: any }): string => {
+    if (event.type !== 'ADJUST_QUERY_BPM') return context.requestPrompt || '';
+    const currentBpm = context.searchLog?.filter?.bpm || context.sessionTempo || 120;
+    const newBpm = Math.max(60, Math.min(220, currentBpm + event.delta));
+    const basePrompt = context.requestPrompt || '';
+    // Remove existing BPM references
+    const withoutBpm = basePrompt.replace(/\d{2,3}\s*bpm|\bat\s*\d{2,3}\b|\baround\s*\d{2,3}\b/gi, '').trim();
+    return `${withoutBpm} ${newBpm} BPM`.trim();
+  },
+});
+
+// Set query BPM to an absolute value
+export const setQueryBpm = assign({
+  requestPrompt: ({ context, event }: { context: AnimalContext; event: any }): string => {
+    if (event.type !== 'SET_QUERY_BPM') return context.requestPrompt || '';
+    const basePrompt = context.requestPrompt || '';
+    // Remove existing BPM references
+    const withoutBpm = basePrompt.replace(/\d{2,3}\s*bpm|\bat\s*\d{2,3}\b|\baround\s*\d{2,3}\b/gi, '').trim();
+    return `${withoutBpm} ${event.bpm} BPM`.trim();
+  },
+});
+
+// ============================================================================
+// MODE SELECTION ACTIONS
+// ============================================================================
+
+// Set mode to jam
+export const setModeJam = assign({
+  mode: (): 'jam' => 'jam',
+});
+
+// Set mode to write
+export const setModeWrite = assign({
+  mode: (): 'write' => 'write',
+});
+
+// Set the "ask mode" line for Animal
+export const setAskModeLine = assign({
+  animalLine: (): string => {
+    const lines = [
+      "Sup dude, what do you wanna do today?",
+      "Hey bro, are we jamming or working on something?",
+      "What's the plan, dude? Jam session or writing mode?",
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  },
+});
+
+// ============================================================================
+// INTENT TRACKING ACTIONS
+// ============================================================================
+
+// Increment missed intent counter
+export const incrementMissedIntent = assign({
+  missedIntentCount: ({ context }: { context: AnimalContext }): number =>
+    context.missedIntentCount + 1,
+});
+
+// Reset missed intent counter (called on successful intent)
+export const resetMissedIntent = assign({
+  missedIntentCount: (): number => 0,
+});
+
+// Set suggestion line when intent is unclear
+export const setSuggestionLine = assign({
+  animalLine: ({ event }: { event: any }): string => {
+    const intros = [
+      "Not sure what you meant, dude.",
+      "Didn't catch that, bro.",
+      "Hmm, try something like:",
+    ];
+    const intro = intros[Math.floor(Math.random() * intros.length)];
+    const suggestions = event.suggestions || [];
+    if (suggestions.length > 0) {
+      return `${intro} ${suggestions.slice(0, 2).join(' or ')}`;
+    }
+    return intro;
+  },
+});
+
+// Set offer restart line after too many misses
+export const setOfferRestartLine = assign({
+  animalLine: (): string => {
+    const lines = [
+      "Seems like we're having trouble communicating, dude. Say 'new session' to start fresh.",
+      "Let's try again from scratch, bro. Say 'new session' when you're ready.",
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  },
+});
+
+// Set line when no query exists for BPM adjustment
+export const setNoQueryLine = assign({
+  animalLine: (): string => {
+    const lines = [
+      "We haven't searched for anything yet, dude. Give me a groove first!",
+      "No groove request yet, bro. Tell me what style you want first.",
+      "Give me a groove request first, then we can tweak the BPM.",
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  },
+});
+
+// Set line prompting user to wake Animal first
+export const setWakePromptLine = assign({
+  animalLine: (): string => {
+    const lines = [
+      "Say 'Animal' to wake me up, dude!",
+      "I'm here, bro! Just say 'Animal' to get started.",
+      "Wake me up first, dude. Just say 'Animal'!",
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  },
+});
+
+// ============================================================================
+// WHERE ARE WE ACTIONS (state-specific location responses)
+// ============================================================================
+
+// These are state-specific actions that will be called from individual states
+// They use the getWhereAreWeResponse helper with state-specific keys
+
+export const setWhereAreWeIdleArmedLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('idleArmed'),
+});
+
+export const setWhereAreWeIdleListeningLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('idleListening'),
+});
+
+export const setWhereAreWeWaitingForModeLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('waitingForMode'),
+});
+
+export const setWhereAreWeWaitingForRequestLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('waitingForRequest'),
+});
+
+export const setWhereAreWeClarifyingLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('clarifying'),
+});
+
+export const setWhereAreWeLookingUpLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('lookingUpGrooves'),
+});
+
+export const setWhereAreWeAuditioningLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('auditioning'),
+});
+
+export const setWhereAreWeUnsureSelectionLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('unsureSelection'),
+});
+
+export const setWhereAreWeJammingLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('jamming'),
+});
+
+export const setWhereAreWeFeedbackLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('feedback'),
+});
+
+export const setWhereAreWeReplayingLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('replayingOne'),
+});
+
+export const setWhereAreWeProjectLine = assign({
+  animalLine: (): string => getWhereAreWeResponse('projectActive'),
+});
+
+export const setWhereAreWeGenericLine = assign({
+  animalLine: (): string => "I'm here and ready, dude!",
+});
+
+// ============================================================================
 // ERROR HANDLING ACTIONS
 // ============================================================================
 
@@ -834,6 +1015,38 @@ export const actions: Record<string, any> = {
   // BPM Search Adjustment
   increaseSearchBpm,
   decreaseSearchBpm,
+
+  // BPM Query Adjustment
+  adjustQueryBpm,
+  setQueryBpm,
+
+  // Mode Selection
+  setModeJam,
+  setModeWrite,
+  setAskModeLine,
+
+  // Intent Tracking
+  incrementMissedIntent,
+  resetMissedIntent,
+  setSuggestionLine,
+  setOfferRestartLine,
+  setNoQueryLine,
+  setWakePromptLine,
+
+  // Where Are We (state-specific location responses)
+  setWhereAreWeIdleArmedLine,
+  setWhereAreWeIdleListeningLine,
+  setWhereAreWeWaitingForModeLine,
+  setWhereAreWeWaitingForRequestLine,
+  setWhereAreWeClarifyingLine,
+  setWhereAreWeLookingUpLine,
+  setWhereAreWeAuditioningLine,
+  setWhereAreWeUnsureSelectionLine,
+  setWhereAreWeJammingLine,
+  setWhereAreWeFeedbackLine,
+  setWhereAreWeReplayingLine,
+  setWhereAreWeProjectLine,
+  setWhereAreWeGenericLine,
 
   // Preload Usage
   usePreloadedMoreOptions,

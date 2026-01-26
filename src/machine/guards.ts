@@ -219,6 +219,28 @@ export function isVirtualMidiConnected({ context }: { context: AnimalContext }):
 }
 
 // ============================================================================
+// QUERY GUARDS
+// ============================================================================
+
+/**
+ * Check if there is a current query (filter or request prompt)
+ */
+export function hasCurrentQuery({ context }: { context: AnimalContext }): boolean {
+  return !!(context.searchLog?.filter || context.requestPrompt);
+}
+
+// ============================================================================
+// INTENT TRACKING GUARDS
+// ============================================================================
+
+/**
+ * Check if we should offer to restart after too many misunderstood requests
+ */
+export function shouldOfferRestart({ context }: { context: AnimalContext }): boolean {
+  return context.missedIntentCount >= 5;
+}
+
+// ============================================================================
 // EXPORT ALL GUARDS AS OBJECT
 // ============================================================================
 
@@ -249,4 +271,8 @@ export const guards = {
   // Virtual MIDI
   isVirtualMidiEnabled,
   isVirtualMidiConnected,
+  // Query
+  hasCurrentQuery,
+  // Intent tracking
+  shouldOfferRestart,
 };

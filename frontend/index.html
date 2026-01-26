@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Animal - Your AI Drummer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="#" class="nav-logo">Animal</a>
+      <ul class="nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#download">Download</a></li>
+        <li><a href="#early-access">Early Access</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main>
+    <section id="hero" class="hero">
+      <div class="container">
+        <h1>Meet Animal</h1>
+        <p class="tagline">Your AI-powered drummer that listens and plays</p>
+        <p class="description">
+          Just tell Animal what you need. "Give me a funky beat at 120 BPM."
+          He'll find the perfect groove and jam with you in Logic Pro.
+        </p>
+        <a href="#early-access" class="btn btn-primary">Get Early Access</a>
+      </div>
+    </section>
+
+    <section id="features" class="features">
+      <div class="container">
+        <h2>Features</h2>
+        <div class="features-grid">
+          <div class="feature-card">
+            <h3>Voice Control</h3>
+            <p>Speak naturally. Animal understands tempo, style, genre, and vibe. No clicking through menus.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Smart Groove Search</h3>
+            <p>Searches thousands of grooves to find exactly what you're looking for. A, B, or C - you pick.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Logic Pro Integration</h3>
+            <p>Loads MIDI grooves directly into your session. Adjust tempo on the fly with voice commands.</p>
+          </div>
+          <div class="feature-card">
+            <h3>Always Learning</h3>
+            <p>The more you use Animal, the better he gets at understanding your style and preferences.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="download">
+      <div class="container">
+        <h2>Download</h2>
+        <p>Animal is coming soon for macOS.</p>
+        <div class="download-btn-wrapper">
+          <button class="btn btn-download" disabled>
+            Download for Mac
+          </button>
+          <span class="coming-soon-badge">Coming Soon</span>
+        </div>
+        <p class="requirements">Requires macOS 12+ and Logic Pro</p>
+      </div>
+    </section>
+
+    <section id="early-access" class="early-access">
+      <div class="container">
+        <h2>Get Early Access</h2>
+        <p>Be the first to know when Animal is ready. Drop your info below.</p>
+        <form id="early-access-form" class="contact-form">
+          <div class="form-group">
+            <label for="name">Name</label>
+            <input type="text" id="name" name="name" placeholder="Your name" required>
+          </div>
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" placeholder="you@example.com" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Sign Up</button>
+        </form>
+        <p id="form-message" class="form-message"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Animal - Built for musicians who just want to play.</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

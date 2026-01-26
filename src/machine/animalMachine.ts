@@ -89,6 +89,14 @@ export const animalMachine = setup({
           target: 'idleArmed',
           actions: ['resetContext'],
         },
+        // Always respond - tell user to wake Animal
+        UNCLEAR_UTTERANCE: {
+          actions: ['setWakePromptLine'],
+        },
+        // Where are we - explain current state
+        WHERE_ARE_WE: {
+          actions: ['setWhereAreWeIdleArmedLine'],
+        },
       },
     },
     
@@ -108,11 +116,11 @@ export const animalMachine = setup({
             src: narrationActor,
             input: () => ({ kind: 'wake' as const }),
             onDone: {
-              target: '#animalVoiceFlow.idleListening',
+              target: '#animalVoiceFlow.waitingForMode',
               actions: ['setNarrationLine'],
             },
             onError: {
-              target: '#animalVoiceFlow.idleListening',
+              target: '#animalVoiceFlow.waitingForMode',
               actions: ['setWakeLine'], // Fallback
             },
           } as any,
@@ -415,6 +423,50 @@ export const animalMachine = setup({
           target: 'idleArmed',
           actions: ['resetContext'],
         },
+        // Always respond to unclear utterances
+        UNCLEAR_UTTERANCE: {
+          actions: ['setSuggestionLine'],
+        },
+        // Where are we - explain current state
+        WHERE_ARE_WE: {
+          actions: ['setWhereAreWeIdleListeningLine'],
+        },
+      },
+    },
+
+    // ========================================================================
+    // WAITING FOR MODE - User chooses Jam or Write mode
+    // ========================================================================
+    waitingForMode: {
+      description: 'Waiting for user to choose Jam or Write mode',
+      entry: ['logEntry', 'setAskModeLine'],
+      exit: ['logExit'],
+      on: {
+        SELECT_JAM_MODE: {
+          target: '#animalVoiceFlow.speaking.askVibe',
+          actions: ['setModeJam', 'initSession', 'resetMissedIntent'],
+        },
+        SELECT_WRITE_MODE: {
+          target: '#animalVoiceFlow.projectActive.waitingForProject',
+          actions: ['setModeWrite', 'resetMissedIntent'],
+        },
+        UNCLEAR_UTTERANCE: [
+          {
+            guard: 'shouldOfferRestart',
+            actions: ['incrementMissedIntent', 'setOfferRestartLine'],
+          },
+          {
+            actions: ['incrementMissedIntent', 'setSuggestionLine'],
+          },
+        ],
+        STOP: {
+          target: '#animalVoiceFlow.idleArmed',
+          actions: ['resetContext'],
+        },
+        // Where are we - explain current state
+        WHERE_ARE_WE: {
+          actions: ['setWhereAreWeWaitingForModeLine'],
+        },
       },
     },
     
@@ -442,6 +494,20 @@ export const animalMachine = setup({
         BARGE_IN: {
           target: '.feedback',
           actions: ['stopPlayback', 'respondToBargeIn'],
+        },
+        // UNCLEAR_UTTERANCE - always respond, never leave user hanging
+        UNCLEAR_UTTERANCE: [
+          {
+            guard: 'shouldOfferRestart',
+            actions: ['incrementMissedIntent', 'setOfferRestartLine'],
+          },
+          {
+            actions: ['incrementMissedIntent', 'setSuggestionLine'],
+          },
+        ],
+        // WHERE_ARE_WE - generic session response (overridden in specific substates)
+        WHERE_ARE_WE: {
+          actions: ['setWhereAreWeGenericLine'],
         },
       },
       
@@ -476,6 +542,41 @@ export const animalMachine = setup({
                 actions: ['storePendingFilter'],
               },
             ],
+            // BPM adjustment on existing query
+            ADJUST_QUERY_BPM: [
+              {
+                guard: 'hasCurrentQuery',
+                target: 'lookingUpGrooves',
+                actions: ['adjustQueryBpm', 'excludeCurrentCandidates', 'resetMissedIntent'],
+              },
+              {
+                actions: ['setNoQueryLine'],
+              },
+            ],
+            SET_QUERY_BPM: [
+              {
+                guard: 'hasCurrentQuery',
+                target: 'lookingUpGrooves',
+                actions: ['setQueryBpm', 'excludeCurrentCandidates', 'resetMissedIntent'],
+              },
+              {
+                actions: ['setNoQueryLine'],
+              },
+            ],
+            // Handle unclear utterance
+            UNCLEAR_UTTERANCE: [
+              {
+                guard: 'shouldOfferRestart',
+                actions: ['incrementMissedIntent', 'setOfferRestartLine'],
+              },
+              {
+                actions: ['incrementMissedIntent', 'setSuggestionLine'],
+              },
+            ],
+            // Where are we - explain current state
+            WHERE_ARE_WE: {
+              actions: ['setWhereAreWeWaitingForRequestLine'],
+            },
           },
         },
 
@@ -504,6 +605,10 @@ export const animalMachine = setup({
                 actions: ['mergeClarifyAnswer'],
               },
             ],
+            // Where are we - explain current state
+            WHERE_ARE_WE: {
+              actions: ['setWhereAreWeClarifyingLine'],
+            },
           },
         },
         
@@ -700,6 +805,10 @@ export const animalMachine = setup({
               target: '#animalVoiceFlow.error',
               actions: ['storeVirtualMidiError'],
             },
+            // Where are we - explain current state
+            WHERE_ARE_WE: {
+              actions: ['setWhereAreWeAuditioningLine'],
+            },
           },
           always: [
             {
@@ -787,6 +896,27 @@ export const animalMachine = setup({
                 actions: ['decreaseSearchBpm', 'excludeCurrentCandidates'],
               },
             ],
+            // BPM adjustment on existing query
+            ADJUST_QUERY_BPM: [
+              {
+                guard: 'hasCurrentQuery',
+                target: 'lookingUpGrooves',
+                actions: ['adjustQueryBpm', 'excludeCurrentCandidates', 'resetMissedIntent'],
+              },
+              {
+                actions: ['setNoQueryLine'],
+              },
+            ],
+            SET_QUERY_BPM: [
+              {
+                guard: 'hasCurrentQuery',
+                target: 'lookingUpGrooves',
+                actions: ['setQueryBpm', 'excludeCurrentCandidates', 'resetMissedIntent'],
+              },
+              {
+                actions: ['setNoQueryLine'],
+              },
+            ],
             // Another unclear utterance
             UNCLEAR_UTTERANCE: [
               {
@@ -803,6 +933,10 @@ export const animalMachine = setup({
             BARGE_IN: {
               target: '#animalVoiceFlow.speaking.bargeIn',
               actions: ['stopPlayback'],
+            },
+            // Where are we - explain current state
+            WHERE_ARE_WE: {
+              actions: ['setWhereAreWeUnsureSelectionLine'],
             },
           },
           // Check on entry if we should enable fallback
@@ -867,13 +1001,17 @@ export const animalMachine = setup({
               target: '#animalVoiceFlow.error',
               actions: ['storeVirtualMidiError'],
             },
+            // Where are we - explain current state
+            WHERE_ARE_WE: {
+              actions: ['setWhereAreWeReplayingLine'],
+            },
           },
           always: {
             guard: 'replayComplete',
             target: '#animalVoiceFlow.speaking.feedback',
           },
         },
-        
+
         // ----------------------------------------------------------------------
         // JAMMING - Looping selected groove indefinitely
         // ----------------------------------------------------------------------
@@ -938,6 +1076,10 @@ export const animalMachine = setup({
             MIDI_ERROR: {
               target: '#animalVoiceFlow.error',
               actions: ['storeVirtualMidiError'],
+            },
+            // Where are we - explain current state
+            WHERE_ARE_WE: {
+              actions: ['setWhereAreWeJammingLine'],
             },
           },
           // Auto-stop after 200 bars (safety limit)
@@ -1012,6 +1154,27 @@ export const animalMachine = setup({
                 actions: ['decreaseSearchBpm', 'excludeCurrentCandidates'],
               },
             ],
+            // BPM adjustment on existing query
+            ADJUST_QUERY_BPM: [
+              {
+                guard: 'hasCurrentQuery',
+                target: 'lookingUpGrooves',
+                actions: ['adjustQueryBpm', 'excludeCurrentCandidates', 'resetMissedIntent'],
+              },
+              {
+                actions: ['setNoQueryLine'],
+              },
+            ],
+            SET_QUERY_BPM: [
+              {
+                guard: 'hasCurrentQuery',
+                target: 'lookingUpGrooves',
+                actions: ['setQueryBpm', 'excludeCurrentCandidates', 'resetMissedIntent'],
+              },
+              {
+                actions: ['setNoQueryLine'],
+              },
+            ],
             SUBMIT_REQUEST: {
               target: 'lookingUpGrooves',
               actions: ['storeRequestPrompt', 'clearExcludedGrooves'],
@@ -1025,11 +1188,48 @@ export const animalMachine = setup({
             BARGE_IN: {
               target: 'waitingForRequest',
             },
+            // Where are we - explain current state
+            WHERE_ARE_WE: {
+              actions: ['setWhereAreWeFeedbackLine'],
+            },
           },
         },
       },
     },
-    
+
+    // ========================================================================
+    // PROJECT ACTIVE - Project/writing mode (stub for future)
+    // ========================================================================
+    projectActive: {
+      description: 'Project/writing mode (stub for future)',
+      initial: 'waitingForProject',
+      on: {
+        NEW_SESSION: {
+          target: '#animalVoiceFlow.waitingForMode',
+        },
+        STOP: {
+          target: '#animalVoiceFlow.idleArmed',
+          actions: ['resetContext'],
+        },
+      },
+      states: {
+        waitingForProject: {
+          description: 'Project mode - coming soon',
+          entry: ['logEntry'],
+          exit: ['logExit'],
+          on: {
+            BARGE_IN: {
+              target: '#animalVoiceFlow.waitingForMode',
+            },
+            // Where are we - explain current state
+            WHERE_ARE_WE: {
+              actions: ['setWhereAreWeProjectLine'],
+            },
+          },
+        },
+      },
+    },
+
     // ========================================================================
     // ERROR - Recoverable error state
     // ========================================================================

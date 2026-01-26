@@ -16,6 +16,7 @@ import { SELECT_A_PHRASES, SELECT_B_PHRASES, SELECT_C_PHRASES } from './aliases'
 
 export type IntentType =
   | 'wake'
+  | 'where_are_we'
   | 'new_session'
   | 'end_session'
   | 'stop'
@@ -30,6 +31,10 @@ export type IntentType =
   | 'bpm_down'
   | 'request_tempo'
   | 'set_tempo'
+  | 'adjust_query_bpm'
+  | 'set_query_bpm'
+  | 'select_jam_mode'
+  | 'select_write_mode'
   | 'more_options'
   | 'more_like_a'
   | 'more_like_b'
@@ -45,6 +50,7 @@ export interface RouteResult {
   intent: IntentType;
   originalText: string;
   tempoValue?: number; // For set_tempo intent
+  bpmAdjustment?: { type: 'delta' | 'absolute'; value: number }; // For adjust_query_bpm / set_query_bpm
   confidence: 'exact' | 'alias' | 'pattern' | 'none';
   blocked: boolean;
   blockedReason?: string;
@@ -63,16 +69,26 @@ const WAKE_PHRASES = [
   'yo'
 ];
 
+const WHERE_ARE_WE_PHRASES = [
+  'where are we',
+  'where are we at',
+  "what's happening",
+  'what now',
+  'what can i do',
+  'what can i say',
+  'help',
+  'status',
+];
+
 const NEW_SESSION_PHRASES = [
   'start a new session',
   'new session',
   'new sesh',
   'start session',
   'begin session',
-  'lets jam',
-  "let's jam",
   "let's go",
   'start',
+  // Note: "let's jam" moved to JAM_MODE_PHRASES for proper mode selection
 ];
 
 const END_SESSION_PHRASES = [
@@ -199,6 +215,10 @@ const MORE_OPTIONS_PHRASES = [
   'show me more',
   'something similar',
   'like this one',
+  'i want more like this',
+  'gimme more like this',
+  'give me more like this',
+  'want more like this',
 ];
 
 // Replay phrases
@@ -293,6 +313,19 @@ const MORE_LIKE_C_PHRASES = [
   'more similar to c',
 ];
 
+const JAM_MODE_PHRASES = [
+  'jam', 'lets jam', "let's jam", 'jam today', 'jamming today',
+  'lets play', "let's play", 'play some grooves', 'groove time',
+  'i wanna jam', 'wanna jam', 'jam session', 'lets groove',
+];
+
+const WRITE_MODE_PHRASES = [
+  'write', 'lets write', "let's write", 'writing today', 'writing',
+  'workshop', 'workshop ideas', 'workshop some ideas',
+  'work on a project', 'project mode', 'create', 'compose',
+  'write something', 'i want to write',
+];
+
 // ============================================================================
 // STATE VALIDITY MAPS - Which intents are valid in which states
 // ============================================================================
@@ -300,6 +333,7 @@ const MORE_LIKE_C_PHRASES = [
 // States where each intent is valid
 const INTENT_VALID_STATES: Record<IntentType, string[]> = {
   wake: ['idleArmed', 'idleListening', 'error'],  // Allow wake from more states
+  where_are_we: ['*'],
   new_session: ['idleArmed', 'idleListening', 'sessionActive', 'sessionActive.askingVibe', 'sessionActive.waitingForRequest', 'sessionActive.jamming', 'sessionActive.feedback'],
   end_session: ['idleListening', 'sessionActive', 'sessionActive.askingVibe', 'sessionActive.waitingForRequest', 'sessionActive.lookingUpGrooves', 'sessionActive.announceAudition', 'sessionActive.auditioning', 'sessionActive.unsureSelection', 'sessionActive.jamming', 'sessionActive.feedback'],
   stop: ['*'], // Always valid (global)
@@ -322,6 +356,10 @@ const INTENT_VALID_STATES: Record<IntentType, string[]> = {
   more_like_a: ['sessionActive.unsureSelection', 'sessionActive.feedback'],
   more_like_b: ['sessionActive.unsureSelection', 'sessionActive.feedback'],
   more_like_c: ['sessionActive.unsureSelection', 'sessionActive.feedback'],
+  adjust_query_bpm: ['sessionActive.waitingForRequest', 'sessionActive.unsureSelection', 'sessionActive.feedback'],
+  set_query_bpm: ['sessionActive.waitingForRequest', 'sessionActive.unsureSelection', 'sessionActive.feedback'],
+  select_jam_mode: ['waitingForMode'],
+  select_write_mode: ['waitingForMode'],
   unclear: ['sessionActive.auditioning', 'sessionActive.unsureSelection'],
   unknown: [], // Never explicitly valid
 };
@@ -338,22 +376,35 @@ function normalize(text: string): string {
 function normalizeForSTT(text: string): string {
   return text
     .toLowerCase()
-    .replace(/[.,!?;:'"]/g, '') // Remove punctuation
+    .replace(/[''`]/g, '')      // Remove all apostrophe variants (smart quotes too)
+    .replace(/[.,!?;:""\u2018\u2019\u201C\u201D]/g, '') // Remove punctuation + smart quotes
     .replace(/\s+/g, ' ')       // Normalize whitespace
     .trim();
 }
 
-// More flexible matching for STT - handles punctuation and partial matches
+// More flexible matching for STT - handles punctuation and substring matches
 function matchesAnySTT(text: string, phrases: string[]): boolean {
   const normalized = normalizeForSTT(text);
+  const words = normalized.split(/\s+/);
+
   return phrases.some(phrase => {
     const normalizedPhrase = normalizeForSTT(phrase);
-    // Skip empty phrases (e.g., '...' becomes '' after punctuation removal)
     if (!normalizedPhrase) return false;
-    // Exact match after normalization
+
+    // Exact match
     if (normalized === normalizedPhrase) return true;
-    // Text starts with phrase (e.g., "animal please" matches "animal")
-    if (normalized.startsWith(normalizedPhrase + ' ')) return true;
+
+    // Phrase appears as complete substring with word boundaries
+    const phraseWords = normalizedPhrase.split(/\s+/);
+
+    // Check if all phrase words appear consecutively in text
+    for (let i = 0; i <= words.length - phraseWords.length; i++) {
+      const slice = words.slice(i, i + phraseWords.length);
+      if (slice.every((w, j) => w === phraseWords[j])) {
+        return true;
+      }
+    }
+
     return false;
   });
 }
@@ -405,6 +456,41 @@ export function extractSetTempo(text: string): number | null {
       }
     }
   }
+
+  return null;
+}
+
+/**
+ * Extract BPM adjustment from voice command
+ * Supports both delta ("increase BPM by 20") and absolute ("set query BPM to 165")
+ */
+export function extractBpmAdjustment(text: string): { type: 'delta' | 'absolute'; value: number } | null {
+  const normalized = text.toLowerCase().trim();
+
+  // "Set query BPM to 165" or "Set BPM to 165"
+  const setMatch = normalized.match(/set\s+(?:query\s+)?bpm\s+to\s+(\d{2,3})/);
+  if (setMatch) {
+    const bpm = parseInt(setMatch[1], 10);
+    if (bpm >= 60 && bpm <= 220) {
+      return { type: 'absolute', value: bpm };
+    }
+  }
+
+  // "Increase BPM by 20" or "Increase BPM 20"
+  const incMatch = normalized.match(/increase\s+bpm\s*(?:by\s+)?(\d{1,2})/);
+  if (incMatch) {
+    return { type: 'delta', value: parseInt(incMatch[1], 10) };
+  }
+
+  // "Decrease BPM by 20"
+  const decMatch = normalized.match(/decrease\s+bpm\s*(?:by\s+)?(\d{1,2})/);
+  if (decMatch) {
+    return { type: 'delta', value: -parseInt(decMatch[1], 10) };
+  }
+
+  // Simple forms with default delta of 10
+  if (/\bincrease\s+bpm\b/.test(normalized)) return { type: 'delta', value: 10 };
+  if (/\bdecrease\s+bpm\b/.test(normalized)) return { type: 'delta', value: -10 };
 
   return null;
 }
@@ -527,6 +613,11 @@ export function routeUtterance(
     intent = 'wake';
     confidence = 'exact';
   }
+  // 1b. Where are we (help/status) - check early
+  else if (matchesAnySTT(text, WHERE_ARE_WE_PHRASES)) {
+    intent = 'where_are_we';
+    confidence = 'exact';
+  }
   // 2. Selection - MUST be checked before NEW_SESSION to handle
   // "let's go with the first one" vs "let's go" collision
   else if (matchesAnySTT(text, SELECT_A_PHRASES)) {
@@ -557,6 +648,25 @@ export function routeUtterance(
   else if (matchesAnySTT(text, BARGE_IN_PHRASES)) {
     intent = 'barge_in';
     confidence = 'exact';
+  }
+  // 3a. Mode selection (jam vs write)
+  else if (matchesAnySTT(text, JAM_MODE_PHRASES)) {
+    intent = 'select_jam_mode';
+    confidence = 'exact';
+  }
+  else if (matchesAnySTT(text, WRITE_MODE_PHRASES)) {
+    intent = 'select_write_mode';
+    confidence = 'exact';
+  }
+  // 3b. BPM adjustment (query adjustment) - check before general BPM intents
+  else if (extractBpmAdjustment(text) !== null) {
+    const adjustment = extractBpmAdjustment(text)!;
+    if (adjustment.type === 'absolute') {
+      intent = 'set_query_bpm';
+    } else {
+      intent = 'adjust_query_bpm';
+    }
+    confidence = 'pattern';
   }
   // 4. Tempo adjustment (during jamming)
   else if (matchesAnySTT(text, TEMPO_UP_PHRASES)) {
@@ -639,6 +749,7 @@ export function routeUtterance(
   // Map intent to suggested event
   const eventMap: Record<IntentType, string> = {
     wake: 'WAKE',
+    where_are_we: 'WHERE_ARE_WE',
     new_session: 'NEW_SESSION',
     end_session: 'END_SESSION',
     stop: 'STOP',
@@ -653,6 +764,10 @@ export function routeUtterance(
     set_tempo: 'SET_TEMPO',
     bpm_up: 'BPM_UP',
     bpm_down: 'BPM_DOWN',
+    adjust_query_bpm: 'ADJUST_QUERY_BPM',
+    set_query_bpm: 'SET_QUERY_BPM',
+    select_jam_mode: 'SELECT_JAM_MODE',
+    select_write_mode: 'SELECT_WRITE_MODE',
     more_options: 'MORE_OPTIONS',
     replay_all: 'REPLAY_ALL',
     replay_a: 'REPLAY_ONE',
@@ -668,6 +783,11 @@ export function routeUtterance(
   // Extract tempo value if this is a set_tempo intent
   const tempoValue = intent === 'set_tempo' ? extractSetTempo(text) ?? undefined : undefined;
 
+  // Extract BPM adjustment if this is a query BPM intent
+  const bpmAdjustment = (intent === 'adjust_query_bpm' || intent === 'set_query_bpm')
+    ? extractBpmAdjustment(text) ?? undefined
+    : undefined;
+
   return {
     intent,
     originalText: text,
@@ -678,6 +798,7 @@ export function routeUtterance(
       : undefined,
     suggestedEvent: eventMap[intent] || undefined,
     tempoValue,
+    bpmAdjustment,
   };
 }
 
@@ -712,11 +833,230 @@ export function getGrooveFromMoreLikeIntent(intent: IntentType): GrooveId | null
 }
 
 // ============================================================================
+// PROGRESSIVE MATCHING SYSTEM
+// Always produces a response - never leaves user hanging
+// ============================================================================
+
+// Keyword-intent mappings for fuzzy matching (fast lookup)
+const INTENT_KEYWORD_MAP: Record<string, IntentType[]> = {
+  'jam': ['select_jam_mode', 'new_session'],
+  'jamming': ['select_jam_mode', 'new_session'],
+  'play': ['select_jam_mode', 'new_session', 'replay_all'],
+  'groove': ['select_jam_mode', 'request_prompt'],
+  'write': ['select_write_mode'],
+  'workshop': ['select_write_mode'],
+  'project': ['select_write_mode'],
+  'compose': ['select_write_mode'],
+  'stop': ['stop', 'barge_in'],
+  'pause': ['barge_in'],
+  'wait': ['barge_in'],
+  'hold': ['barge_in'],
+  'first': ['select_a', 'replay_a'],
+  'second': ['select_b', 'replay_b'],
+  'third': ['select_c', 'replay_c'],
+  'one': ['select_a'],
+  'two': ['select_b'],
+  'three': ['select_c'],
+  'a': ['select_a', 'replay_a', 'more_like_a'],
+  'b': ['select_b', 'replay_b', 'more_like_b'],
+  'c': ['select_c', 'replay_c', 'more_like_c'],
+  // STT homophones for A/B/C
+  'hey': ['select_a'],
+  'ay': ['select_a'],
+  'eh': ['select_a'],
+  'be': ['select_b'],
+  'bee': ['select_b'],
+  'see': ['select_c'],
+  'sea': ['select_c'],
+  'faster': ['tempo_up', 'bpm_up'],
+  'speed': ['tempo_up', 'bpm_up'],
+  'slower': ['tempo_down', 'bpm_down'],
+  'slow': ['tempo_down', 'bpm_down'],
+  'more': ['more_options'],
+  'similar': ['more_options'],
+  'options': ['more_options'],
+  'again': ['replay_all'],
+  'replay': ['replay_all', 'replay_a', 'replay_b', 'replay_c'],
+  'repeat': ['replay_all'],
+  'bpm': ['bpm_up', 'bpm_down', 'adjust_query_bpm', 'set_query_bpm'],
+  'tempo': ['tempo_up', 'tempo_down', 'set_tempo'],
+  'increase': ['tempo_up', 'bpm_up', 'adjust_query_bpm'],
+  'decrease': ['tempo_down', 'bpm_down', 'adjust_query_bpm'],
+};
+
+// Human-readable descriptions for intents (for clarification)
+const INTENT_DESCRIPTIONS: Partial<Record<IntentType, string>> = {
+  select_jam_mode: 'start jamming',
+  select_write_mode: 'work on a project',
+  new_session: 'start a new session',
+  stop: 'stop everything',
+  barge_in: 'pause',
+  select_a: 'pick groove A',
+  select_b: 'pick groove B',
+  select_c: 'pick groove C',
+  more_options: 'hear more grooves',
+  tempo_up: 'speed up',
+  tempo_down: 'slow down',
+  replay_all: 'replay all grooves',
+};
+
+/**
+ * Progressive matching - tries multiple strategies to find intent
+ * Returns the best match with confidence level
+ */
+export function progressiveMatch(
+  text: string,
+  stateValue: any,
+  _context?: any
+): { intent: IntentType; confidence: number; method: string } {
+  const normalized = normalizeForSTT(text);
+  const words = normalized.split(/\s+/).filter(w => w.length > 0);
+  const stateString = getStateString(stateValue);
+
+  // Get valid intents for current state
+  const validIntents = Object.entries(INTENT_VALID_STATES)
+    .filter(([_, states]) =>
+      states.includes('*') ||
+      states.some(s => stateString.startsWith(s) || stateString.includes(s))
+    )
+    .map(([intent]) => intent as IntentType);
+
+  // PASS 1: Single keyword match (fastest)
+  for (const word of words) {
+    const possibleIntents = INTENT_KEYWORD_MAP[word];
+    if (possibleIntents) {
+      for (const intent of possibleIntents) {
+        if (validIntents.includes(intent)) {
+          return { intent, confidence: 0.7, method: 'keyword' };
+        }
+      }
+    }
+  }
+
+  // PASS 2: Partial word match (handles typos/truncation)
+  for (const word of words) {
+    if (word.length < 3) continue;
+    for (const [keyword, intents] of Object.entries(INTENT_KEYWORD_MAP)) {
+      if (keyword.startsWith(word) || word.startsWith(keyword)) {
+        for (const intent of intents) {
+          if (validIntents.includes(intent)) {
+            return { intent, confidence: 0.5, method: 'partial' };
+          }
+        }
+      }
+    }
+  }
+
+  // PASS 3: Multi-word context scoring
+  const intentScores = new Map<IntentType, number>();
+  for (const word of words) {
+    const possibleIntents = INTENT_KEYWORD_MAP[word];
+    if (possibleIntents) {
+      for (const intent of possibleIntents) {
+        if (validIntents.includes(intent)) {
+          intentScores.set(intent, (intentScores.get(intent) || 0) + 1);
+        }
+      }
+    }
+  }
+
+  if (intentScores.size > 0) {
+    const best = [...intentScores.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (best[1] >= 1) {
+      return { intent: best[0], confidence: 0.4, method: 'scored' };
+    }
+  }
+
+  return { intent: 'unknown', confidence: 0, method: 'none' };
+}
+
+/**
+ * Generate a clarifying question using words from the user's input
+ */
+export function generateClarifyingQuestion(
+  text: string,
+  stateValue: any
+): { question: string; possibleIntents: string[] } {
+  const normalized = normalizeForSTT(text);
+  const words = normalized.split(/\s+/).filter(w => w.length > 1);
+  const stateString = getStateString(stateValue);
+
+  // Find which intents might be relevant based on keywords
+  const possibleIntents: IntentType[] = [];
+  for (const word of words) {
+    const intents = INTENT_KEYWORD_MAP[word];
+    if (intents) {
+      possibleIntents.push(...intents);
+    }
+  }
+
+  // Get valid intents for this state
+  const validIntents = Object.entries(INTENT_VALID_STATES)
+    .filter(([_, states]) =>
+      states.includes('*') ||
+      states.some(s => stateString.startsWith(s) || stateString.includes(s))
+    )
+    .map(([intent]) => intent as IntentType);
+
+  // Filter to valid intents only
+  const relevantIntents = [...new Set(possibleIntents)].filter(i => validIntents.includes(i));
+
+  // Build clarifying question
+  const keyWordsUsed = words.slice(0, 3).join(' ');
+  const intentDescriptions = relevantIntents
+    .slice(0, 2)
+    .map(i => INTENT_DESCRIPTIONS[i])
+    .filter(Boolean);
+
+  let question: string;
+  if (intentDescriptions.length > 0) {
+    question = `Sounds like you want to ${intentDescriptions.join(' or ')}, dude. Is that right?`;
+  } else if (keyWordsUsed) {
+    question = `I heard "${keyWordsUsed}" but I'm not sure what you mean, bro. Can you try again?`;
+  } else {
+    question = `Didn't catch that, dude. Try again?`;
+  }
+
+  return {
+    question,
+    possibleIntents: relevantIntents.map(i => INTENT_DESCRIPTIONS[i] || i).filter(Boolean) as string[],
+  };
+}
+
+/**
+ * Get suggestions for what the user can say in the current state
+ */
+export function getStateSuggestions(stateValue: any): string[] {
+  const stateString = getStateString(stateValue);
+
+  const suggestions: Record<string, string[]> = {
+    'idleArmed': ['Say "Animal" to wake me up'],
+    'idleListening': ['Say "let\'s jam" to start'],
+    'waitingForMode': ['Say "jam" or "write"'],
+    'sessionActive.waitingForRequest': ['Tell me what groove you want', 'Say "pause" to stop'],
+    'sessionActive.auditioning': ['Say "A", "B", or "C" to pick one', 'Say "pause" to stop'],
+    'sessionActive.unsureSelection': ['Say "A", "B", or "C"', 'Say "more options"', 'Say "play them again"'],
+    'sessionActive.jamming': ['Say "pause" for feedback', 'Say "speed up" or "slow down"'],
+    'sessionActive.feedback': ['Say "more options"', 'Say "speed up" or "slow down"', 'Pick A, B, or C'],
+  };
+
+  // Find matching state
+  for (const [state, suggs] of Object.entries(suggestions)) {
+    if (stateString.includes(state) || stateString.startsWith(state)) {
+      return suggs;
+    }
+  }
+
+  return ['Try saying what you want to do'];
+}
+
+// ============================================================================
 // EXPORTS
 // ============================================================================
 
 export {
   WAKE_PHRASES,
+  WHERE_ARE_WE_PHRASES,
   NEW_SESSION_PHRASES,
   END_SESSION_PHRASES,
   STOP_PHRASES,

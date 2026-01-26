@@ -12,7 +12,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useMachine } from '@xstate/react';
 import { animalMachine } from '../machine/animalMachine';
 import type { AnimalContext, GrooveId } from '../machine/types';
-import { routeUtterance, getGrooveFromIntent, getGrooveFromReplayIntent, getGrooveFromMoreLikeIntent, type RouteResult } from '../voice/intentRouter';
+import { routeUtterance, getGrooveFromIntent, getGrooveFromReplayIntent, getGrooveFromMoreLikeIntent, progressiveMatch, generateClarifyingQuestion, getStateSuggestions, type RouteResult } from '../voice/intentRouter';
 import { parseVoiceCommand, getMissingRequiredFields, applyDefaults } from '../database/grooveParser';
 import { getStateString } from '../runtime/interpret';
 import { speak } from '../adapters/ttsAdapter';
@@ -97,9 +97,12 @@ export function AppShell() {
     // Log intent
     addLog('intent', `→ ${result.intent} (${result.confidence})`);
 
-    // Check if blocked
+    // Check if blocked - still respond with suggestions!
     if (result.blocked) {
       addLog('blocked', result.blockedReason || 'Blocked in current state');
+      // Don't silently fail - tell user what they can do
+      const suggestions = getStateSuggestions(state.value);
+      send({ type: 'UNCLEAR_UTTERANCE', suggestions });
       return;
     }
 
@@ -128,6 +131,11 @@ export function AppShell() {
       case 'barge_in':
         addLog('event', 'BARGE_IN');
         send({ type: 'BARGE_IN' });
+        break;
+
+      case 'where_are_we':
+        addLog('event', 'WHERE_ARE_WE');
+        send({ type: 'WHERE_ARE_WE' });
         break;
 
       case 'request_prompt':
@@ -234,13 +242,105 @@ export function AppShell() {
         send({ type: 'UNCLEAR_UTTERANCE' });
         break;
 
+      case 'select_jam_mode':
+        addLog('event', 'SELECT_JAM_MODE');
+        send({ type: 'SELECT_JAM_MODE' });
+        break;
+
+      case 'select_write_mode':
+        addLog('event', 'SELECT_WRITE_MODE');
+        send({ type: 'SELECT_WRITE_MODE' });
+        break;
+
+      case 'adjust_query_bpm':
+        if (result.bpmAdjustment) {
+          addLog('event', `ADJUST_QUERY_BPM: delta=${result.bpmAdjustment.value}`);
+          send({ type: 'ADJUST_QUERY_BPM', delta: result.bpmAdjustment.value });
+        }
+        break;
+
+      case 'set_query_bpm':
+        if (result.bpmAdjustment) {
+          addLog('event', `SET_QUERY_BPM: bpm=${result.bpmAdjustment.value}`);
+          send({ type: 'SET_QUERY_BPM', bpm: result.bpmAdjustment.value });
+        }
+        break;
+
       case 'unknown':
+      default:
         // If we're in clarifying state, treat unknown as a clarify answer
         if (isClarifying) {
           addLog('event', `CLARIFY_ANSWER: "${button.utterance}"`);
           send({ type: 'CLARIFY_ANSWER', text: button.utterance });
         } else {
-          addLog('system', 'Unknown utterance - no action');
+          // PROGRESSIVE MATCHING - always ensure Animal responds
+          // Pass 1: Try progressive keyword matching
+          const progressive = progressiveMatch(result.originalText, state.value, state.context);
+
+          if (progressive.confidence >= 0.5 && progressive.intent !== 'unknown') {
+            // Good confidence - dispatch the inferred intent directly
+            addLog('intent', `→ ${progressive.intent} (${progressive.method}, ${Math.round(progressive.confidence * 100)}%)`);
+
+            // Dispatch the matched intent
+            switch (progressive.intent) {
+              case 'select_jam_mode':
+                send({ type: 'SELECT_JAM_MODE' });
+                break;
+              case 'select_write_mode':
+                send({ type: 'SELECT_WRITE_MODE' });
+                break;
+              case 'select_a':
+                send({ type: 'SELECT_GROOVE', groove: 'A' });
+                break;
+              case 'select_b':
+                send({ type: 'SELECT_GROOVE', groove: 'B' });
+                break;
+              case 'select_c':
+                send({ type: 'SELECT_GROOVE', groove: 'C' });
+                break;
+              case 'more_options':
+                send({ type: 'MORE_OPTIONS' });
+                break;
+              case 'replay_all':
+                send({ type: 'REPLAY_ALL' });
+                break;
+              case 'tempo_up':
+                send({ type: 'TEMPO_UP' });
+                break;
+              case 'tempo_down':
+                send({ type: 'TEMPO_DOWN' });
+                break;
+              case 'bpm_up':
+                send({ type: 'BPM_UP' });
+                break;
+              case 'bpm_down':
+                send({ type: 'BPM_DOWN' });
+                break;
+              case 'barge_in':
+                send({ type: 'BARGE_IN' });
+                break;
+              case 'stop':
+                send({ type: 'STOP' });
+                break;
+              case 'new_session':
+                send({ type: 'NEW_SESSION' });
+                break;
+              default:
+                // Fallback - ask for clarification
+                const clarify = generateClarifyingQuestion(result.originalText, state.value);
+                send({ type: 'UNCLEAR_UTTERANCE', suggestions: [clarify.question] });
+            }
+          } else if (progressive.confidence >= 0.3) {
+            // Low confidence - ask clarifying question using their words
+            const clarify = generateClarifyingQuestion(result.originalText, state.value);
+            addLog('system', `Low confidence (${Math.round(progressive.confidence * 100)}%) - asking clarification`);
+            send({ type: 'UNCLEAR_UTTERANCE', suggestions: [clarify.question] });
+          } else {
+            // No match at all - give suggestions for current state
+            const suggestions = getStateSuggestions(state.value);
+            addLog('system', 'No match - suggesting commands');
+            send({ type: 'UNCLEAR_UTTERANCE', suggestions });
+          }
         }
         break;
     }

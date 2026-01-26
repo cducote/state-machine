@@ -252,6 +252,70 @@ export const moreOptionsIntroLines: string[] = [
 ];
 
 // ============================================================================
+// ASK MODE RESPONSES (asking what mode the user wants)
+// ============================================================================
+
+export const askModeLines: string[] = [
+  "Sup dude, what do you wanna do today?",
+  "Hey bro, are we jamming or working on something?",
+  "What's the plan, dude? Jam session or writing mode?",
+  "Ready to roll! Wanna jam or workshop some ideas?",
+  "What are we feeling today, bro? Jam or write?",
+];
+
+// ============================================================================
+// NO QUERY RESPONSES (when user tries to adjust BPM but no query exists)
+// ============================================================================
+
+export const noQueryLines: string[] = [
+  "We haven't searched for anything yet, dude. Give me a groove first!",
+  "No groove request yet, bro. Tell me what style you want first.",
+  "Give me a groove request first, then we can tweak the BPM.",
+  "Need a groove to work with first, dude. What are you looking for?",
+];
+
+// ============================================================================
+// SUGGESTION RESPONSES (when intent is unclear)
+// ============================================================================
+
+export const suggestionLines: string[] = [
+  "Not sure what you meant, dude.",
+  "Didn't catch that, bro.",
+  "Hmm, I'm not following.",
+  "Say again, dude?",
+];
+
+// ============================================================================
+// OFFER RESTART RESPONSES (after multiple misunderstandings)
+// ============================================================================
+
+export const offerRestartLines: string[] = [
+  "Seems like we're having trouble communicating, dude. Say 'new session' to start fresh.",
+  "Let's try again from scratch, bro. Say 'new session' when you're ready.",
+  "We might need a fresh start, dude. Just say 'new session'.",
+];
+
+// ============================================================================
+// JAM MODE RESPONSES (confirming jam mode selection)
+// ============================================================================
+
+export const jamModeLines: string[] = [
+  "Let's jam, dude! What kind of groove are you looking for?",
+  "Jam mode it is, bro! Tell me what you need.",
+  "Alright, jamming time! What style are we going for?",
+];
+
+// ============================================================================
+// WRITE MODE RESPONSES (confirming write mode selection - stub for now)
+// ============================================================================
+
+export const writeModeLines: string[] = [
+  "Writing mode, nice! This feature is coming soon, dude.",
+  "Project mode coming soon, bro. For now, let's jam!",
+  "Workshop mode is still in the works, dude. Wanna jam instead?",
+];
+
+// ============================================================================
 // RESPONSE BANK MAP
 // ============================================================================
 
@@ -277,6 +341,91 @@ export const responseBanks: Record<NarrationKind, string[]> = {
   moreOptions: moreOptionsLines,
   moreOptionsIntro: moreOptionsIntroLines,
 };
+
+// ============================================================================
+// WHERE ARE WE - State explanations in plain language
+// ============================================================================
+
+export const whereAreWeResponses: Record<string, string[]> = {
+  idleArmed: [
+    "We're just chilling at the main menu, dude. Say 'Animal' to wake me up!",
+    "I'm powered on but snoozing, bro. Hit me with 'Animal' to get started.",
+    "Main menu vibes, dude. Say my name to activate!",
+  ],
+  idleListening: [
+    "I'm awake and listening, bro! Tell me what you wanna do.",
+    "Ready and waiting, dude. What's the plan?",
+    "I'm all ears, my dude. What are we doing today?",
+  ],
+  waitingForMode: [
+    "You can tell me if you want to jam or write, my brother in Christ.",
+    "Waiting on you, dude. Say 'jam' to groove or 'write' for project mode.",
+    "What's it gonna be, bro? Jamming or writing today?",
+  ],
+  waitingForRequest: [
+    "This is the groove request part, you know... where you tell me what to play.",
+    "I'm waiting for a groove request, dude. Tell me what vibe you're going for!",
+    "Hit me with a groove request, bro! Like 'funky beat at 120 BPM'.",
+    "Ready for your groove request, my dude. What style? What tempo?",
+  ],
+  lookingUpGrooves: [
+    "I'm searching for grooves right now, dude. Give me a sec!",
+    "Looking up some sick beats for you, bro. Hold tight!",
+  ],
+  auditioning: [
+    "I'm playing through the options for you, dude. A, B, then C. Pick your favorite!",
+    "Auditioning grooves right now, bro. Listen up and tell me which one vibes!",
+    "We're in audition mode, my dude. Say A, B, or C when you hear the one!",
+  ],
+  unsureSelection: [
+    "Just finished playing A, B, and C, dude. Which one's the vibe? Or say 'more options' for fresh grooves!",
+    "Pick one, bro! A, B, or C. Or we can replay them, or find more like these.",
+    "Selection time, my dude. A, B, C, replay, or more options. What'll it be?",
+  ],
+  jamming: [
+    "We're jamming, dude! This groove is looping. Say 'pause' for feedback or just vibe out!",
+    "Groove is locked in and looping, bro. Say 'pause' if you want to change things up.",
+    "We're in jam mode, my dude! Looping your selection. 'Pause' to give feedback or make changes.",
+  ],
+  feedback: [
+    "I'm paused and listening, dude. Speed up, slow down, more options, or try a new request?",
+    "Feedback time, bro! You can adjust tempo, ask for more options, or start fresh.",
+    "We're in feedback mode, my dude. What do you wanna change? Tempo? New grooves? Different request?",
+  ],
+  clarifying: [
+    "I need a bit more info, dude. Just answer my question and we'll keep rolling!",
+    "Almost there, bro! Just need you to clarify something real quick.",
+  ],
+  replayingOne: [
+    "Replaying one of the grooves for you, dude. Listen up!",
+    "Playing that one again, bro. Say A, B, or C when you're ready to pick!",
+  ],
+  projectActive: [
+    "We're in project mode, dude! This feature is coming soon though, bro.",
+    "Project mode is still cooking, my dude. Say 'new session' to go back to jamming!",
+  ],
+};
+
+/**
+ * Get a random "where are we" response for the current state
+ */
+export function getWhereAreWeResponse(stateString: string): string {
+  // Try exact match first
+  if (whereAreWeResponses[stateString]) {
+    const responses = whereAreWeResponses[stateString];
+    return responses[Math.floor(Math.random() * responses.length)];
+  }
+
+  // Try to find a parent state match
+  for (const [state, responses] of Object.entries(whereAreWeResponses)) {
+    if (stateString.includes(state)) {
+      return responses[Math.floor(Math.random() * responses.length)];
+    }
+  }
+
+  // Fallback
+  return "I'm here and ready, dude. Not sure exactly where we are though!";
+}
 
 // ============================================================================
 // HELPER FUNCTIONS

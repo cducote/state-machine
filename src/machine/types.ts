@@ -189,6 +189,12 @@ export interface AnimalContext {
   // Virtual MIDI integration state
   virtualMidi: VirtualMidiState;
   virtualMidiConfig: VirtualMidiConfig;
+
+  // Intent tracking
+  missedIntentCount: number; // Track consecutive misunderstood requests
+
+  // Mode selection
+  mode: 'jam' | 'write' | null; // Current mode (jam or write/project)
 }
 
 // ============================================================================
@@ -203,7 +209,7 @@ export type AnimalEvent =
   | { type: 'END_SESSION' }
   | { type: 'SUBMIT_REQUEST'; prompt: string }
   | { type: 'SELECT_GROOVE'; groove: GrooveId }
-  | { type: 'UNCLEAR_UTTERANCE' }
+  | { type: 'UNCLEAR_UTTERANCE'; suggestions?: string[] }
   | { type: 'FALLBACK_SELECT'; groove: GrooveId }
 
   // Clarification events
@@ -223,11 +229,17 @@ export type AnimalEvent =
   | { type: 'TEMPO_DOWN' }
   | { type: 'REQUEST_TEMPO' }
   | { type: 'SET_TEMPO'; bpm: number }
+  | { type: 'ADJUST_QUERY_BPM'; delta: number }
+  | { type: 'SET_QUERY_BPM'; bpm: number }
   | { type: 'BPM_UP' }
   | { type: 'BPM_DOWN' }
   | { type: 'MORE_OPTIONS' }
   | { type: 'MORE_LIKE_GROOVE'; groove: GrooveId }
   | { type: 'FEEDBACK_RESPONSE'; text: string }
+
+  // Mode selection events
+  | { type: 'SELECT_JAM_MODE' }
+  | { type: 'SELECT_WRITE_MODE' }
 
   // Internal events (from actors)
   | { type: 'LOOKUP_DONE'; candidates: Candidate[] }
@@ -255,7 +267,10 @@ export type AnimalEvent =
   | { type: 'VIRTUAL_MIDI_DISCONNECTED'; error?: string }
   | { type: 'VIRTUAL_MIDI_LOADED' }
   | { type: 'VIRTUAL_MIDI_LOAD_ERROR'; error: string }
-  | { type: 'MIDI_ERROR'; error: string };
+  | { type: 'MIDI_ERROR'; error: string }
+
+  // Status/info events
+  | { type: 'WHERE_ARE_WE' };
 
 // ============================================================================
 // INITIAL CONTEXT
@@ -316,6 +331,10 @@ export const initialContext: AnimalContext = {
     midiOutputPort: typeof import.meta !== 'undefined' ? import.meta.env?.VITE_MIDI_OUTPUT_PORT : undefined,
     barsPerGroove: 8,
   },
+  // Intent tracking
+  missedIntentCount: 0,
+  // Mode selection
+  mode: null,
 };
 
 // Debug: Log initial config
