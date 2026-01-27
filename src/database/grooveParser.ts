@@ -25,8 +25,8 @@ const PATTERNS = {
   TIME_SIG_SPACE: /\b(\d)\s+(\d{1,2})\b/, // "3 4" spoken format
   TIME_SIG_WORDS: /\b(four[- ]?four|three[- ]?four|six[- ]?eight|twelve[- ]?eight|five[- ]?four|seven[- ]?eight)\b/i,
 
-  // Genre extraction
-  GENRE: /\b(rock|jazz|funk|funky|metal|pop|blues|bluesy|latin|country|soul|gospel|electronic|edm)\b/i,
+  // Genre extraction (includes sub-genres)
+  GENRE: /\b(rock|jazz|funk|funky|metal|metalcore|pop|blues|bluesy|latin|country|soul|gospel|electronic|edm|punk|pop[- ]?punk|emo|hardcore|post[- ]?hardcore|screamo|nu[- ]?metal)\b/i,
 
   // Play style extraction
   PLAY_STYLE: /\b(straight|swing|swung|shuffle|trainbeat)\b/i,
@@ -100,6 +100,21 @@ const ALIASES: Record<string, Record<string, string>> = {
     'gospel': 'Gospel',
     'electronic': 'Electronic',
     'edm': 'Electronic',
+    // Sub-genres (map to primary for backwards compatibility)
+    'punk': 'Rock',
+    'pop punk': 'Rock',
+    'pop-punk': 'Rock',
+    'poppunk': 'Rock',
+    'metalcore': 'Metal',
+    'metal core': 'Metal',
+    'emo': 'Rock',
+    'hardcore': 'Metal',
+    'post hardcore': 'Metal',
+    'post-hardcore': 'Metal',
+    'screamo': 'Metal',
+    'nu metal': 'Metal',
+    'nu-metal': 'Metal',
+    'numetal': 'Metal',
   },
   playStyle: {
     'straight': 'Straight',
@@ -124,6 +139,61 @@ const ALIASES: Record<string, Record<string, string>> = {
     'twelve-eight': '12/8',
   },
 };
+
+/**
+ * Genre tag aliases - maps spoken words to canonical genre tags
+ * Used for flexible sub-genre matching via genreTags array
+ */
+const GENRE_TAG_ALIASES: Record<string, string[]> = {
+  'punk': ['punk'],
+  'pop punk': ['punk', 'pop punk'],
+  'pop-punk': ['punk', 'pop punk'],
+  'poppunk': ['punk', 'pop punk'],
+  'metalcore': ['metal', 'metalcore'],
+  'metal core': ['metal', 'metalcore'],
+  'emo': ['emo', 'punk'],
+  'hardcore': ['hardcore', 'metal'],
+  'post hardcore': ['post-hardcore', 'hardcore', 'metal'],
+  'post-hardcore': ['post-hardcore', 'hardcore', 'metal'],
+  'screamo': ['screamo', 'hardcore', 'metal'],
+  'nu metal': ['nu-metal', 'metal'],
+  'nu-metal': ['nu-metal', 'metal'],
+  'numetal': ['nu-metal', 'metal'],
+  'rock': ['rock'],
+  'metal': ['metal'],
+  'jazz': ['jazz'],
+  'funk': ['funk'],
+  'funky': ['funk'],
+  'blues': ['blues'],
+  'latin': ['latin'],
+  'pop': ['pop'],
+  'country': ['country'],
+  'soul': ['soul'],
+  'gospel': ['gospel'],
+  'electronic': ['electronic'],
+  'edm': ['electronic', 'edm'],
+};
+
+/**
+ * Extract genre tags from text for flexible sub-genre matching
+ */
+export function extractGenreTags(text: string): string[] {
+  const normalized = text.toLowerCase();
+  const tags = new Set<string>();
+
+  // Check for each alias (sorted by length to match longer phrases first)
+  const sortedAliases = Object.keys(GENRE_TAG_ALIASES).sort((a, b) => b.length - a.length);
+
+  for (const alias of sortedAliases) {
+    if (normalized.includes(alias)) {
+      for (const tag of GENRE_TAG_ALIASES[alias]) {
+        tags.add(tag);
+      }
+    }
+  }
+
+  return Array.from(tags);
+}
 
 /**
  * Parse a voice command into groove filter criteria
@@ -188,11 +258,17 @@ export function parseVoiceCommand(text: string): GrooveFilter {
     }
   }
 
-  // Extract genre
+  // Extract genre (primary genre for backwards compatibility)
   const genreMatch = normalized.match(PATTERNS.GENRE);
   if (genreMatch) {
-    const raw = genreMatch[1].toLowerCase();
-    filter.genre = ALIASES.genre[raw] || raw;
+    const raw = genreMatch[1].toLowerCase().replace(/[- ]/g, ' ').trim();
+    filter.genre = ALIASES.genre[raw] || ALIASES.genre[raw.replace(/ /g, '')] || raw;
+  }
+
+  // Extract genre tags (flexible sub-genre matching)
+  const genreTags = extractGenreTags(normalized);
+  if (genreTags.length > 0) {
+    filter.genreTags = genreTags;
   }
 
   // Extract play style
@@ -246,6 +322,7 @@ export function formatFilter(filter: GrooveFilter): string {
   if (filter.powerHand) parts.push(`power hand: ${filter.powerHand}`);
   if (filter.timeSig) parts.push(`time: ${filter.timeSig}`);
   if (filter.genre) parts.push(`genre: ${filter.genre}`);
+  if (filter.genreTags && filter.genreTags.length > 0) parts.push(`tags: [${filter.genreTags.join(', ')}]`);
   if (filter.playStyle) parts.push(`style: ${filter.playStyle}`);
   if (filter.intensityMin !== undefined) parts.push(`intensity >= ${filter.intensityMin}`);
   if (filter.intensityMax !== undefined) parts.push(`intensity <= ${filter.intensityMax}`);

@@ -20,7 +20,7 @@ const INTENT_KEYWORDS: Partial<Record<IntentType, string[]>> = {
   bpm_down: ['bpm', 'down', 'lower', 'decrease'],
   more_options: ['more', 'options', 'similar', 'like', 'another', 'different'],
   replay_all: ['replay', 'again', 'repeat', 'all', 'them'],
-  select_jam_mode: ['jam', 'jamming', 'play', 'groove'],
+  select_jam_mode: ['jam', 'jamming', 'play', 'groove', 'jim', 'jimming'],
   select_write_mode: ['write', 'writing', 'workshop', 'project', 'compose', 'create'],
 };
 

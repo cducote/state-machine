@@ -35,6 +35,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
     return ipcRenderer.invoke("midi:list-ports", args);
   },
   /**
+   * Send a test note to verify MIDI connection
+   * @param args.note - MIDI note number (default 36 = C3, use 26 for D1)
+   */
+  sendTestNote: async (args) => {
+    return ipcRenderer.invoke("midi:test-note", args);
+  },
+  /**
    * Check if MIDI process is running
    */
   isMidiRunning: async () => {

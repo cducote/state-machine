@@ -72,6 +72,9 @@ ipcMain.handle("midi:spawn", async (event, args) => {
   if (args.port) {
     cmdArgs.push("--port", args.port);
   }
+  if (args.remap) {
+    cmdArgs.push("--remap", args.remap);
+  }
   try {
     midiProcess = spawn(args.pythonPath, cmdArgs, {
       stdio: ["pipe", "pipe", "pipe"]
@@ -177,6 +180,29 @@ ipcMain.handle("midi:list-ports", async (_, args) => {
 });
 ipcMain.handle("midi:is-running", async () => {
   return { running: midiProcess !== null && !midiProcess.killed };
+});
+ipcMain.handle("midi:test-note", async (_, args) => {
+  return new Promise((resolve) => {
+    const cmdArgs = [args.controllerPath, "test"];
+    if (args.note !== void 0) {
+      cmdArgs.push("--note", String(args.note));
+    }
+    const proc = spawn(args.pythonPath, cmdArgs);
+    let stderr = "";
+    proc.stderr?.on("data", (data) => {
+      stderr += data.toString();
+    });
+    proc.on("close", (code) => {
+      if (code === 0) {
+        resolve({ success: true });
+      } else {
+        resolve({ success: false, error: stderr || `Exit code ${code}` });
+      }
+    });
+    proc.on("error", (err) => {
+      resolve({ success: false, error: err.message });
+    });
+  });
 });
 let sttReady = false;
 let sttEventSender = null;

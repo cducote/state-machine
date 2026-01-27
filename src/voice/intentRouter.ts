@@ -317,6 +317,9 @@ const JAM_MODE_PHRASES = [
   'jam', 'lets jam', "let's jam", 'jam today', 'jamming today',
   'lets play', "let's play", 'play some grooves', 'groove time',
   'i wanna jam', 'wanna jam', 'jam session', 'lets groove',
+  // STT often transcribes "jam" as "jim"
+  'jim', 'lets jim', "let's jim", 'jim today', 'jimming today',
+  'i wanna jim', 'wanna jim', 'jim session',
 ];
 
 const WRITE_MODE_PHRASES = [
@@ -841,6 +844,8 @@ export function getGrooveFromMoreLikeIntent(intent: IntentType): GrooveId | null
 const INTENT_KEYWORD_MAP: Record<string, IntentType[]> = {
   'jam': ['select_jam_mode', 'new_session'],
   'jamming': ['select_jam_mode', 'new_session'],
+  'jim': ['select_jam_mode', 'new_session'],  // STT mishears "jam" as "jim"
+  'jimming': ['select_jam_mode', 'new_session'],
   'play': ['select_jam_mode', 'new_session', 'replay_all'],
   'groove': ['select_jam_mode', 'request_prompt'],
   'write': ['select_write_mode'],

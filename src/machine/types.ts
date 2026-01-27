@@ -23,6 +23,10 @@ export interface Candidate {
   bpm?: number;
   /** Database record ID (for exclusion list) */
   recordId?: number;
+  /** Pack ID for note remapping */
+  packId?: string;
+  /** Pack name for note remapping */
+  packName?: string;
 }
 
 // ============================================================================

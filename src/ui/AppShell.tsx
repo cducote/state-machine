@@ -19,13 +19,14 @@ import { speak } from '../adapters/ttsAdapter';
 
 import { DevView } from './views/DevView';
 import { ProductionView } from './views/ProductionView';
+import { SettingsView } from './views/SettingsView';
 import type { LogEntry, VoiceButton } from './panels';
 
 // ============================================================================
 // TYPES
 // ============================================================================
 
-type ViewMode = 'production' | 'dev';
+type ViewMode = 'production' | 'dev' | 'settings';
 
 // ============================================================================
 // COMPONENT
@@ -406,17 +407,24 @@ export function AppShell() {
           >
             Dev
           </button>
+          <button
+            className={`tab-button ${activeView === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveView('settings')}
+          >
+            Settings
+          </button>
         </div>
       </header>
 
       {/* Conditionally render views based on active tab */}
-      {activeView === 'production' ? (
+      {activeView === 'production' && (
         <ProductionView
           stateValue={state.value}
           context={context}
           onSubmitMessage={handleSubmitMessage}
         />
-      ) : (
+      )}
+      {activeView === 'dev' && (
         <DevView
           stateValue={state.value}
           context={context}
@@ -427,6 +435,9 @@ export function AppShell() {
           onInterimSpeech={handleInterimSpeech}
           onListeningChange={handleListeningChange}
         />
+      )}
+      {activeView === 'settings' && (
+        <SettingsView />
       )}
     </div>
   );

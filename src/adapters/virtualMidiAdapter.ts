@@ -14,7 +14,11 @@
  * - Real-time bar/beat tracking via stdout parsing
  * - Simulation mode for browser development
  * - BPM adjustment during playback
+ * - Pack-agnostic note remapping (IOF, EZdrummer, GM)
  */
+
+import { getPackMidiMapping, getActiveKit } from '../utils/kitStorage';
+import { getPluginById } from '../database/drumKits';
 
 // ============================================================================
 // ELECTRON API TYPE DECLARATIONS
@@ -27,6 +31,7 @@ interface MidiSpawnArgs {
   bpm?: number;
   loop?: boolean;
   port?: string;
+  remap?: string; // Note remap preset: 'iof_to_ez', 'ez_to_iof', etc.
 }
 
 interface MidiResult {
@@ -55,6 +60,7 @@ interface ElectronAPI {
   stopMidi: () => Promise<MidiResult>;
   sendMidiCommand: (command: string) => Promise<MidiResult>;
   listMidiPorts: (args: { pythonPath: string; controllerPath: string }) => Promise<MidiPortsResult>;
+  sendTestNote: (args: { pythonPath: string; controllerPath: string; note?: number }) => Promise<MidiResult>;
   isMidiRunning: () => Promise<{ running: boolean }>;
   onBarChange: (callback: (data: MidiBarChange) => void) => void;
   onMidiError: (callback: (data: { error: string }) => void) => void;
@@ -96,6 +102,7 @@ export interface VirtualMidiConfig {
   midiOutputPort?: string;
   simulationMode: boolean;
   defaultBpm: number;
+  noteRemap?: string; // Active note remap preset: 'iof_to_ez', 'ez_to_iof', etc.
 }
 
 export interface VirtualMidiState {
@@ -451,6 +458,7 @@ async function electronStart(
     bpm: options.bpm,
     loop: options.loop,
     port: config.midiOutputPort,
+    remap: config.noteRemap, // Pass note remapping preset
   });
 
   if (result.success) {
@@ -809,6 +817,44 @@ export async function listMidiPorts(): Promise<MidiPortInfo> {
 }
 
 /**
+ * Send a test note to verify MIDI connection
+ * @param note - MIDI note number (default 36 = C3, use 26 for D1)
+ */
+export async function sendTestNote(note: number = 36): Promise<boolean> {
+  console.log('[VirtualMidiAdapter] sendTestNote() called, mode:', executionMode, 'note:', note);
+
+  if (executionMode === 'simulation') {
+    console.log('[VirtualMidiAdapter] SIMULATION: Test note sent (note', note, ')');
+    return true;
+  }
+
+  if (executionMode === 'electron') {
+    if (!window.electronAPI) {
+      console.error('[VirtualMidiAdapter] Electron API not available');
+      return false;
+    }
+
+    const result = await window.electronAPI.sendTestNote({
+      pythonPath: config.pythonPath,
+      controllerPath: config.controllerPath,
+      note,
+    });
+
+    if (result.success) {
+      console.log('[VirtualMidiAdapter] Test note sent successfully (note', note, ')');
+      return true;
+    } else {
+      console.error('[VirtualMidiAdapter] Test note failed:', result.error);
+      return false;
+    }
+  }
+
+  // Node.js mode - spawn the controller with test command
+  console.log('[VirtualMidiAdapter] NODE: Test note not implemented');
+  return false;
+}
+
+/**
  * Load three grooves for playback
  * @param pathA Path to MIDI file for groove A (bars 1-8)
  * @param pathB Path to MIDI file for groove B (bars 9-16)
@@ -974,4 +1020,74 @@ export function getBarPositions(): [number, number, number] {
 export function getBarForGroove(groove: 'A' | 'B' | 'C'): number {
   const positions: Record<'A' | 'B' | 'C', number> = { A: 1, B: 9, C: 17 };
   return positions[groove];
+}
+
+// ============================================================================
+// NOTE REMAPPING
+// ============================================================================
+
+/**
+ * Determine the target MIDI mapping for the user's active kit/plugin
+ * Most plugins are set to EZdrummer mapping, but can be configured
+ */
+function getTargetMapping(): string {
+  const activeKit = getActiveKit();
+  if (!activeKit) return 'ezdrummer';
+
+  const plugin = getPluginById(activeKit.pluginId);
+  if (!plugin) return 'ezdrummer';
+
+  // Check if plugin has a specific target mapping recommendation
+  if (plugin.midiMapSetting?.toLowerCase().includes('ezdrummer')) return 'ezdrummer';
+  if (plugin.midiMapSetting?.toLowerCase().includes('gm')) return 'gm';
+
+  // Default to EZdrummer (most common target)
+  return 'ezdrummer';
+}
+
+/**
+ * Determine the remap preset to use for a given pack
+ * Returns the remap string (e.g., 'iof_to_ez') or undefined if no remap needed
+ */
+export function getRemapForPack(packId: string, packName: string): string | undefined {
+  const sourceMapping = getPackMidiMapping(packId, packName);
+  const targetMapping = getTargetMapping();
+
+  console.log(`[VirtualMidiAdapter] Remap check: pack "${packName}" uses ${sourceMapping}, target is ${targetMapping}`);
+
+  // No remap needed if source and target are the same
+  if (sourceMapping === targetMapping) {
+    console.log('[VirtualMidiAdapter] No remap needed - mappings match');
+    return undefined;
+  }
+
+  // Build remap preset name
+  const remapPreset = `${sourceMapping.replace('_native', '')}_to_${targetMapping.replace('_native', '')}`;
+
+  // Map to actual preset names
+  const presetMap: Record<string, string> = {
+    'iof_to_ezdrummer': 'iof_to_ez',
+    'ezdrummer_to_iof': 'ez_to_iof',
+    'iof_to_gm': 'iof_to_ez',  // GM ≈ EZdrummer for most purposes
+    'gm_to_iof': 'ez_to_iof',
+  };
+
+  const actualPreset = presetMap[remapPreset];
+  if (actualPreset) {
+    console.log(`[VirtualMidiAdapter] Using remap preset: ${actualPreset}`);
+    return actualPreset;
+  }
+
+  console.log(`[VirtualMidiAdapter] No remap preset found for ${remapPreset}`);
+  return undefined;
+}
+
+/**
+ * Set the note remap based on the pack being played
+ * Call this before starting playback with grooves from a specific pack
+ */
+export function setRemapForPack(packId: string, packName: string): void {
+  const remap = getRemapForPack(packId, packName);
+  config.noteRemap = remap;
+  console.log(`[VirtualMidiAdapter] Note remap set to: ${remap || 'none'}`);
 }

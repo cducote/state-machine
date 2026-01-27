@@ -77,14 +77,28 @@ export const animalMachine = setup({
       entry: ['logEntry'],
       exit: ['logExit'],
       on: {
-        WAKE: {
-          target: 'speaking.wake',
-        },
+        WAKE: [
+          {
+            guard: 'isConfigValid',
+            target: 'speaking.wake',
+          },
+          {
+            // Config invalid - stay in idleArmed and prompt user to configure
+            actions: ['setNeedsSetupLine'],
+          },
+        ],
         // Allow NEW_SESSION without wake word (implicit wake)
-        NEW_SESSION: {
-          target: 'speaking.askVibe',
-          actions: ['initSession'],
-        },
+        NEW_SESSION: [
+          {
+            guard: 'isConfigValid',
+            target: 'speaking.askVibe',
+            actions: ['initSession'],
+          },
+          {
+            // Config invalid - stay in idleArmed and prompt user to configure
+            actions: ['setNeedsSetupLine'],
+          },
+        ],
         STOP: {
           target: 'idleArmed',
           actions: ['resetContext'],
@@ -695,6 +709,9 @@ export const animalMachine = setup({
               ] as [string, string, string],
               // Use the BPM from the user's request
               bpm: context.searchLog?.filter?.bpm || context.sessionTempo || context.tempoBpm,
+              // Include pack info for note remapping (use first candidate's pack)
+              packId: context.candidates?.[0]?.packId,
+              packName: context.candidates?.[0]?.packName,
             }),
             onDone: {
               target: '#animalVoiceFlow.speaking.auditionIntro',

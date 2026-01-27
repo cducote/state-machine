@@ -100,6 +100,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
 
   /**
+   * Send a test note to verify MIDI connection
+   * @param args.note - MIDI note number (default 36 = C3, use 26 for D1)
+   */
+  sendTestNote: async (args: {
+    pythonPath: string
+    controllerPath: string
+    note?: number
+  }): Promise<MidiResult> => {
+    return ipcRenderer.invoke('midi:test-note', args)
+  },
+
+  /**
    * Check if MIDI process is running
    */
   isMidiRunning: async (): Promise<{ running: boolean }> => {
@@ -359,6 +371,7 @@ declare global {
       stopMidi: () => Promise<MidiResult>
       sendMidiCommand: (command: string) => Promise<MidiResult>
       listMidiPorts: (args: { pythonPath: string; controllerPath: string }) => Promise<MidiPortsResult>
+      sendTestNote: (args: { pythonPath: string; controllerPath: string; note?: number }) => Promise<MidiResult>
       isMidiRunning: () => Promise<{ running: boolean }>
       onBarChange: (callback: BarChangeCallback) => void
       onMidiError: (callback: ErrorCallback) => void

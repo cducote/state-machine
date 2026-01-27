@@ -11,3 +11,5 @@ export { SearchLogPanel } from './SearchLogPanel';
 export { MicButton } from './MicButton';
 export { ChatLogPanel } from './ChatLogPanel';
 export { AnimalFeedPanel } from './AnimalFeedPanel';
+export { QueryTerminal } from './QueryTerminal';
+export { DevConsole } from './DevConsole';

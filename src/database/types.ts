@@ -19,6 +19,7 @@ export interface GrooveRecord {
   powerHand: string | null;
   partType: string;
   genre: string | null;
+  genreTags?: string[];  // Flexible genre tags for sub-genre support
   playStyle: string | null;
   tags: string[];
 }
@@ -31,6 +32,7 @@ export interface GrooveFilter {
   powerHand?: string;
   timeSig?: string;
   genre?: string;
+  genreTags?: string[];  // Filter by genre tags (any match passes)
   intensityMin?: number;
   intensityMax?: number;
   tags?: string[];
@@ -109,6 +111,18 @@ export type PlayStyle = typeof PLAY_STYLES[number];
 // SEARCH LOG TYPES
 // ============================================================================
 
+/** Score breakdown for a candidate groove */
+export interface ScoreBreakdown {
+  total: number;
+  bpmProximity: number;      // Points from BPM match (max 20)
+  partTypeMatch: number;     // Points from part type (15 if match)
+  powerHandMatch: number;    // Points from power hand (10 if match)
+  genreMatch: number;        // Points from genre (8 if match)
+  genreTagsMatch: number;    // Points from genre tags (5 per tag)
+  intensityBonus: number;    // Points from intensity preference (3 if medium)
+  metadataRichness: number;  // Points from tags count (max 5)
+}
+
 /** A candidate in the search results for display */
 export interface SearchCandidate {
   id: 'A' | 'B' | 'C';
@@ -119,6 +133,8 @@ export interface SearchCandidate {
   genre: string | null;
   intensity: number | null;
   partType: string;
+  score?: number;                     // Total score
+  scoreBreakdown?: ScoreBreakdown;    // Score breakdown for debugging
 }
 
 /** Search log data for debugging/display */

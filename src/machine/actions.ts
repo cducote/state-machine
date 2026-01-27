@@ -862,6 +862,18 @@ export const setWakePromptLine = assign({
   },
 });
 
+// Set line when config needs setup (e.g., MIDI port not selected)
+export const setNeedsSetupLine = assign({
+  animalLine: (): string => {
+    const lines = [
+      "Hey dude, we need to configure some things first. Check the Settings tab.",
+      "Hold up bro, gotta set up the MIDI port first. Head to Settings.",
+      "Before we jam, dude, pick a MIDI output in Settings.",
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  },
+});
+
 // ============================================================================
 // WHERE ARE WE ACTIONS (state-specific location responses)
 // ============================================================================
@@ -1032,6 +1044,7 @@ export const actions: Record<string, any> = {
   setOfferRestartLine,
   setNoQueryLine,
   setWakePromptLine,
+  setNeedsSetupLine,
 
   // Where Are We (state-specific location responses)
   setWhereAreWeIdleArmedLine,

@@ -5,9 +5,30 @@
 
 import type { GrooveRecord, GrooveFilter, GrooveDatabase } from './types';
 import grooveData from '../data/grooves.json';
+import { getDisabledPacks } from '../utils/kitStorage';
 
 // Load groove database
 const db = grooveData as GrooveDatabase;
+
+/**
+ * Get all unique packs from the database
+ */
+export function getAllPacks(): { packId: string; packName: string; count: number }[] {
+  const packMap = new Map<string, { packName: string; count: number }>();
+
+  for (const groove of db.grooves) {
+    const existing = packMap.get(groove.packId);
+    if (existing) {
+      existing.count++;
+    } else {
+      packMap.set(groove.packId, { packName: groove.packName, count: 1 });
+    }
+  }
+
+  return Array.from(packMap.entries())
+    .map(([packId, info]) => ({ packId, ...info }))
+    .sort((a, b) => a.packName.localeCompare(b.packName));
+}
 
 /**
  * Search grooves with the given filter criteria
@@ -16,8 +37,22 @@ const db = grooveData as GrooveDatabase;
 export function searchGrooves(filter: GrooveFilter, limit: number = 3): GrooveRecord[] {
   const { bpmTolerance = 15 } = filter;
 
+  // Get disabled packs from settings
+  const disabledPacks = getDisabledPacks();
+
   // Filter grooves
   let results = db.grooves.filter(groove => {
+    // Pack filter - skip grooves from disabled packs
+    if (disabledPacks.includes(groove.packId)) {
+      return false;
+    }
+
+    // Exclude fills unless specifically requested
+    // Fills are transitional and don't loop well for jamming
+    if (groove.partType === 'fill' && filter.partType !== 'fill') {
+      return false;
+    }
+
     // Part type filter
     if (filter.partType && groove.partType !== filter.partType) {
       return false;
@@ -46,7 +81,8 @@ export function searchGrooves(filter: GrooveFilter, limit: number = 3): GrooveRe
     }
 
     // Genre filter (case-insensitive partial match)
-    if (filter.genre) {
+    // Skip if genreTags are specified (use flexible tag matching instead)
+    if (filter.genre && !filter.genreTags?.length) {
       const filterGenre = filter.genre.toLowerCase();
       const grooveGenre = (groove.genre || '').toLowerCase();
       if (!grooveGenre.includes(filterGenre) && !filterGenre.includes(grooveGenre)) {
@@ -77,6 +113,17 @@ export function searchGrooves(filter: GrooveFilter, limit: number = 3): GrooveRe
       }
     }
 
+    // Genre tags filter (any match passes)
+    if (filter.genreTags && filter.genreTags.length > 0) {
+      const grooveTags = groove.genreTags || [];
+      const hasMatch = filter.genreTags.some(tag =>
+        grooveTags.some(gt => gt.toLowerCase().includes(tag.toLowerCase()))
+      );
+      if (!hasMatch) {
+        return false;
+      }
+    }
+
     return true;
   });
 
@@ -96,44 +143,78 @@ export function searchGrooves(filter: GrooveFilter, limit: number = 3): GrooveRe
  * Higher score = better match
  */
 function scoreGroove(groove: GrooveRecord, filter: GrooveFilter): number {
-  let score = 0;
+  return scoreGrooveWithBreakdown(groove, filter).total;
+}
+
+/**
+ * Score a groove and return detailed breakdown of how the score was calculated
+ * Useful for debugging UI to show why certain grooves ranked higher
+ */
+export function scoreGrooveWithBreakdown(groove: GrooveRecord, filter: GrooveFilter): import('./types').ScoreBreakdown {
+  const breakdown: import('./types').ScoreBreakdown = {
+    total: 0,
+    bpmProximity: 0,
+    partTypeMatch: 0,
+    powerHandMatch: 0,
+    genreMatch: 0,
+    genreTagsMatch: 0,
+    intensityBonus: 0,
+    metadataRichness: 0,
+  };
 
   // BPM proximity (closer = higher score)
   if (filter.bpm !== undefined) {
     const diff = Math.abs(groove.bpm - filter.bpm);
-    score += Math.max(0, 20 - diff); // 20 points for exact match, decreasing
+    breakdown.bpmProximity = Math.max(0, 20 - diff); // 20 points for exact match, decreasing
   }
 
   // Exact part type match
   if (filter.partType && groove.partType === filter.partType) {
-    score += 15;
+    breakdown.partTypeMatch = 15;
   }
 
   // Power hand match
   if (filter.powerHand && groove.powerHand) {
     if (groove.powerHand.toLowerCase().includes(filter.powerHand.toLowerCase())) {
-      score += 10;
+      breakdown.powerHandMatch = 10;
     }
   }
 
   // Genre match
   if (filter.genre && groove.genre) {
     if (groove.genre.toLowerCase().includes(filter.genre.toLowerCase())) {
-      score += 8;
+      breakdown.genreMatch = 8;
     }
+  }
+
+  // Genre tags match (bonus for each matching tag)
+  if (filter.genreTags && filter.genreTags.length > 0 && groove.genreTags) {
+    const matches = filter.genreTags.filter(tag =>
+      groove.genreTags!.some(gt => gt.toLowerCase().includes(tag.toLowerCase()))
+    );
+    breakdown.genreTagsMatch = matches.length * 5; // +5 per matching tag
   }
 
   // Intensity preference (medium intensity slightly preferred)
   if (groove.intensity) {
     if (groove.intensity >= 10 && groove.intensity <= 18) {
-      score += 3;
+      breakdown.intensityBonus = 3;
     }
   }
 
   // Prefer grooves with more tags (richer metadata)
-  score += Math.min(groove.tags.length, 5);
+  breakdown.metadataRichness = Math.min(groove.tags.length, 5);
 
-  return score;
+  // Calculate total
+  breakdown.total = breakdown.bpmProximity +
+                    breakdown.partTypeMatch +
+                    breakdown.powerHandMatch +
+                    breakdown.genreMatch +
+                    breakdown.genreTagsMatch +
+                    breakdown.intensityBonus +
+                    breakdown.metadataRichness;
+
+  return breakdown;
 }
 
 /**
@@ -214,8 +295,21 @@ export function getParentFolder(localPath: string): string {
 export function searchGroovesWithUniqueParents(filter: GrooveFilter, limit: number = 3): GrooveRecord[] {
   const { bpmTolerance = 15 } = filter;
 
+  // Get disabled packs from settings
+  const disabledPacks = getDisabledPacks();
+
   // Filter grooves (same logic as searchGrooves)
   let results = db.grooves.filter(groove => {
+    // Pack filter - skip grooves from disabled packs
+    if (disabledPacks.includes(groove.packId)) {
+      return false;
+    }
+
+    // Exclude fills unless specifically requested
+    if (groove.partType === 'fill' && filter.partType !== 'fill') {
+      return false;
+    }
+
     if (filter.partType && groove.partType !== filter.partType) {
       return false;
     }
@@ -239,7 +333,8 @@ export function searchGroovesWithUniqueParents(filter: GrooveFilter, limit: numb
       return false;
     }
 
-    if (filter.genre) {
+    // Skip genre filter if genreTags are specified (use flexible tag matching instead)
+    if (filter.genre && !filter.genreTags?.length) {
       const filterGenre = filter.genre.toLowerCase();
       const grooveGenre = (groove.genre || '').toLowerCase();
       if (!grooveGenre.includes(filterGenre) && !filterGenre.includes(grooveGenre)) {
@@ -263,6 +358,17 @@ export function searchGroovesWithUniqueParents(filter: GrooveFilter, limit: numb
         groove.tags.some(gt => gt.toLowerCase().includes(tag.toLowerCase()))
       );
       if (!hasTag) {
+        return false;
+      }
+    }
+
+    // Genre tags filter (any match passes)
+    if (filter.genreTags && filter.genreTags.length > 0) {
+      const grooveTags = groove.genreTags || [];
+      const hasMatch = filter.genreTags.some(tag =>
+        grooveTags.some(gt => gt.toLowerCase().includes(tag.toLowerCase()))
+      );
+      if (!hasMatch) {
         return false;
       }
     }

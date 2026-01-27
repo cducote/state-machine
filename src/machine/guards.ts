@@ -211,6 +211,32 @@ export function isVirtualMidiEnabled({ context }: { context: AnimalContext }): b
   return context.virtualMidiConfig?.enabled ?? false;
 }
 
+// ============================================================================
+// CONFIG VALIDATION GUARDS
+// ============================================================================
+
+/**
+ * Check if configuration is valid for starting a session
+ * Requires: MIDI output port to be set (grooves.json is bundled, always has grooves)
+ * Checks both context AND localStorage for the MIDI port (settings persist across sessions)
+ */
+export function isConfigValid({ context }: { context: AnimalContext }): boolean {
+  const hasGrooves = true; // grooves.json is bundled, always has grooves
+
+  // Check context first, then localStorage
+  const hasMidiPortInContext = context.virtualMidiConfig?.midiOutputPort !== undefined;
+  const hasMidiPortInStorage = (() => {
+    try {
+      const stored = localStorage.getItem('animal_midi_output_port');
+      return stored !== null && stored !== '';
+    } catch {
+      return false;
+    }
+  })();
+
+  return hasGrooves && (hasMidiPortInContext || hasMidiPortInStorage);
+}
+
 /**
  * Check if Virtual MIDI is connected
  */
@@ -275,4 +301,6 @@ export const guards = {
   hasCurrentQuery,
   // Intent tracking
   shouldOfferRestart,
+  // Config validation
+  isConfigValid,
 };

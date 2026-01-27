@@ -81,6 +81,7 @@ ipcMain.handle('midi:spawn', async (event, args: {
   bpm?: number
   loop?: boolean
   port?: string
+  remap?: string  // Note remap preset: 'iof_to_ez', 'ez_to_iof', etc.
 }) => {
   // Kill existing process if any
   if (midiProcess) {
@@ -106,6 +107,10 @@ ipcMain.handle('midi:spawn', async (event, args: {
 
   if (args.port) {
     cmdArgs.push('--port', args.port)
+  }
+
+  if (args.remap) {
+    cmdArgs.push('--remap', args.remap)
   }
 
   try {
@@ -258,6 +263,42 @@ ipcMain.handle('midi:list-ports', async (_, args: {
  */
 ipcMain.handle('midi:is-running', async () => {
   return { running: midiProcess !== null && !midiProcess.killed }
+})
+
+/**
+ * Send a test note to verify MIDI connection
+ * @param args.note - MIDI note number (default 36 = C3, use 26 for D1)
+ */
+ipcMain.handle('midi:test-note', async (_, args: {
+  pythonPath: string
+  controllerPath: string
+  note?: number
+}) => {
+  return new Promise((resolve) => {
+    const cmdArgs = [args.controllerPath, 'test']
+    if (args.note !== undefined) {
+      cmdArgs.push('--note', String(args.note))
+    }
+    const proc = spawn(args.pythonPath, cmdArgs)
+
+    let stderr = ''
+
+    proc.stderr?.on('data', (data: Buffer) => {
+      stderr += data.toString()
+    })
+
+    proc.on('close', (code) => {
+      if (code === 0) {
+        resolve({ success: true })
+      } else {
+        resolve({ success: false, error: stderr || `Exit code ${code}` })
+      }
+    })
+
+    proc.on('error', (err) => {
+      resolve({ success: false, error: err.message })
+    })
+  })
 })
 
 // ============================================================================

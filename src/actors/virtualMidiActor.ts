@@ -26,6 +26,8 @@ import * as virtualMidi from '../adapters/virtualMidiAdapter';
 export interface LoadMidiInput {
   midiPaths: [string, string, string];
   bpm: number;
+  packId?: string;   // Pack ID for note remapping
+  packName?: string; // Pack name for note remapping
 }
 
 export interface AuditionInput {
@@ -90,6 +92,12 @@ export const virtualMidiConnectActor = fromPromise<boolean, void>(async () => {
 export const virtualMidiLoadActor = fromPromise<boolean, LoadMidiInput>(
   async ({ input }) => {
     console.log('[VirtualMidiActor] Loading grooves...', input.midiPaths);
+
+    // Set note remapping based on pack if provided
+    if (input.packId && input.packName) {
+      console.log(`[VirtualMidiActor] Setting remap for pack: ${input.packName}`);
+      virtualMidi.setRemapForPack(input.packId, input.packName);
+    }
 
     // Ensure we're connected
     const state = virtualMidi.getState();

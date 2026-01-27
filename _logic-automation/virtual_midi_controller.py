@@ -42,15 +42,19 @@ class ChainedGroove:
 class VirtualMidiController:
     """
     Chains MIDI files and plays them through a virtual MIDI port.
+    Supports note remapping between different MIDI mappings (IOF, EZdrummer, GM).
     """
 
-    def __init__(self, output_port: Optional[str] = None, override_bpm: Optional[float] = None):
+    def __init__(self, output_port: Optional[str] = None, override_bpm: Optional[float] = None,
+                 note_remap: Optional[dict] = None):
         """
         Initialize the controller.
 
         Args:
             output_port: MIDI output port name. Auto-detects if None.
             override_bpm: If set, play at this BPM instead of embedded tempo.
+            note_remap: Optional dict mapping source notes to target notes.
+                        e.g., {24: 36, 26: 38} remaps IOF kick/snare to EZdrummer.
         """
         self.output_port_name = output_port or self._find_output_port()
         self.port: Optional[mido.ports.BaseOutput] = None
@@ -60,6 +64,7 @@ class VirtualMidiController:
         self.override_bpm: Optional[float] = override_bpm  # BPM override
         self.bars_per_groove: int = 8
         self.beats_per_bar: int = 4
+        self.note_remap: dict = note_remap or {}  # Note remapping table
 
         # Playback state
         self._is_playing: bool = False
@@ -176,14 +181,34 @@ class VirtualMidiController:
 
         return success
 
+    def set_note_remap(self, remap: dict):
+        """
+        Set the note remapping table.
+
+        Args:
+            remap: Dict mapping source notes to target notes.
+                   e.g., {24: 36, 26: 38} remaps IOF kick/snare to EZdrummer.
+        """
+        self.note_remap = remap
+        if remap:
+            print(f"Note remap enabled: {len(remap)} mappings")
+            for src, dst in remap.items():
+                print(f"  {src} → {dst}")
+
+    def _remap_note(self, note: int) -> int:
+        """Remap a note if a mapping exists, otherwise return unchanged."""
+        return self.note_remap.get(note, note)
+
     def _build_chained_sequence(self) -> List[tuple]:
         """
         Build a single chained sequence from all loaded grooves.
+        Applies note remapping if configured.
 
         Returns:
             List of (absolute_tick, message) tuples, sorted by tick.
         """
         events = []
+        remap_applied = 0
 
         for groove in self.grooves:
             current_tick = groove.tick_offset
@@ -199,10 +224,21 @@ class VirtualMidiController:
 
                     # Clone message without time (we'll handle timing ourselves)
                     if msg.type in ('note_on', 'note_off'):
-                        events.append((track_tick, msg.copy(time=0)))
+                        # Apply note remapping if configured
+                        if self.note_remap and msg.note in self.note_remap:
+                            remapped_note = self.note_remap[msg.note]
+                            remapped_msg = msg.copy(time=0, note=remapped_note)
+                            events.append((track_tick, remapped_msg))
+                            remap_applied += 1
+                        else:
+                            events.append((track_tick, msg.copy(time=0)))
 
         # Sort by absolute tick
         events.sort(key=lambda x: x[0])
+
+        if remap_applied > 0:
+            print(f"  Note remapping applied to {remap_applied} events")
+
         return events
 
     def play(self, loop: bool = False):
@@ -428,8 +464,36 @@ def main():
     import argparse
     import json as json_lib
 
+    # Predefined note remapping tables
+    # IOF Native → EZdrummer mapping
+    IOF_TO_EZDRUMMER = {
+        24: 36,  # kick
+        26: 38,  # snare
+        25: 37,  # snare_rim
+        27: 40,  # snare_ghost
+        33: 42,  # hihat_closed
+        34: 46,  # hihat_open
+        32: 44,  # hihat_pedal
+        35: 51,  # ride
+        36: 53,  # ride_bell
+        37: 49,  # crash1
+        38: 57,  # crash2
+        43: 48,  # tom_high
+        42: 47,  # tom_mid
+        41: 45,  # tom_low
+        40: 43,  # tom_floor
+    }
+
+    # EZdrummer → IOF Native mapping (reverse)
+    EZDRUMMER_TO_IOF = {v: k for k, v in IOF_TO_EZDRUMMER.items()}
+
+    REMAP_PRESETS = {
+        'iof_to_ez': IOF_TO_EZDRUMMER,
+        'ez_to_iof': EZDRUMMER_TO_IOF,
+    }
+
     parser = argparse.ArgumentParser(description="Virtual MIDI Controller for Animal")
-    parser.add_argument("command", choices=["play", "start", "test", "list_ports", "status"],
+    parser.add_argument("command", choices=["play", "start", "test", "list_ports", "status", "list_mappings"],
                         help="Command to execute (start=background with stop support)")
     parser.add_argument("--midi-a", help="MIDI file for groove A (bars 1-8)")
     parser.add_argument("--midi-b", help="MIDI file for groove B (bars 9-16)")
@@ -438,8 +502,20 @@ def main():
     parser.add_argument("--bpm", type=float, help="Override playback BPM (ignores embedded tempo)")
     parser.add_argument("--loop", action="store_true", help="Loop playback")
     parser.add_argument("--json", action="store_true", help="Output in JSON format")
+    parser.add_argument("--note", type=int, default=36, help="MIDI note number for test (default: 36 = C3)")
+    parser.add_argument("--remap", choices=list(REMAP_PRESETS.keys()),
+                        help="Apply note remapping preset (e.g., iof_to_ez)")
+    parser.add_argument("--remap-json", help="Custom remap table as JSON: '{\"24\":36,\"26\":38}'")
 
     args = parser.parse_args()
+
+    if args.command == "list_mappings":
+        print("Available note remap presets:")
+        print("  iof_to_ez  - IOF Native → EZdrummer (for IOF MIDI files with EZdrummer plugin)")
+        print("  ez_to_iof  - EZdrummer → IOF Native (for EZdrummer files with IOF native mapping)")
+        print("\nExample:")
+        print("  python virtual_midi_controller.py play --remap iof_to_ez --midi-a groove.mid")
+        return
 
     if args.command == "list_ports":
         outputs = mido.get_output_names()
@@ -459,11 +535,30 @@ def main():
                 print(f"  - {port}")
         return
 
-    controller = VirtualMidiController(output_port=args.port, override_bpm=getattr(args, 'bpm', None))
+    # Determine note remapping
+    note_remap = None
+    if args.remap:
+        note_remap = REMAP_PRESETS.get(args.remap, {})
+        print(f"Using remap preset: {args.remap}")
+    elif args.remap_json:
+        try:
+            raw_remap = json_lib.loads(args.remap_json)
+            # Convert string keys to int
+            note_remap = {int(k): int(v) for k, v in raw_remap.items()}
+            print(f"Using custom remap: {note_remap}")
+        except (json_lib.JSONDecodeError, ValueError) as e:
+            print(f"Error parsing --remap-json: {e}")
+            return
+
+    controller = VirtualMidiController(
+        output_port=args.port,
+        override_bpm=getattr(args, 'bpm', None),
+        note_remap=note_remap
+    )
 
     if args.command == "test":
         controller.connect()
-        controller.send_test_note()
+        controller.send_test_note(note=args.note)
         controller.disconnect()
         return
 

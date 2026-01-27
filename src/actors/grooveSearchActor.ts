@@ -10,9 +10,9 @@
 import { fromPromise } from 'xstate';
 import type { Candidate } from '../machine/types';
 import { delay } from '../util/time';
-import { searchGrooves, searchGroovesWithUniqueParents, findNearestBpm } from '../database/grooveQuery';
+import { searchGrooves, searchGroovesWithUniqueParents, findNearestBpm, scoreGrooveWithBreakdown } from '../database/grooveQuery';
 import { parseVoiceCommand, formatFilter, applyDefaults } from '../database/grooveParser';
-import type { GrooveRecord, SearchLogData, SearchCandidate } from '../database/types';
+import type { GrooveRecord, SearchLogData, SearchCandidate, GrooveFilter } from '../database/types';
 
 // ============================================================================
 // CONFIGURATION
@@ -60,14 +60,18 @@ function grooveToCandidate(groove: GrooveRecord, id: 'A' | 'B' | 'C'): Candidate
     localPath: groove.localPath,
     bpm: groove.bpm,
     recordId: groove.id,
+    // Include pack info for note remapping
+    packId: groove.packId,
+    packName: groove.packName,
   };
 }
 
 /**
  * Convert a GrooveRecord to a SearchCandidate for the search log
+ * Includes score and breakdown when filter is provided
  */
-function grooveToSearchCandidate(groove: GrooveRecord, id: 'A' | 'B' | 'C'): SearchCandidate {
-  return {
+function grooveToSearchCandidate(groove: GrooveRecord, id: 'A' | 'B' | 'C', filter?: GrooveFilter): SearchCandidate {
+  const candidate: SearchCandidate = {
     id,
     name: groove.name,
     packName: groove.packName,
@@ -77,6 +81,15 @@ function grooveToSearchCandidate(groove: GrooveRecord, id: 'A' | 'B' | 'C'): Sea
     intensity: groove.intensity,
     partType: groove.partType,
   };
+
+  // Add score breakdown if filter is provided
+  if (filter) {
+    const breakdown = scoreGrooveWithBreakdown(groove, filter);
+    candidate.score = breakdown.total;
+    candidate.scoreBreakdown = breakdown;
+  }
+
+  return candidate;
 }
 
 /**
@@ -174,9 +187,9 @@ export const grooveSearchActor = fromPromise(async ({ input }: { input: SearchIn
     grooveToCandidate(groove, candidateIds[index])
   );
 
-  // Create search log candidates from actual results
+  // Create search log candidates from actual results (with score breakdowns)
   const searchCandidates: SearchCandidate[] = results.map((groove, index) =>
-    grooveToSearchCandidate(groove, candidateIds[index])
+    grooveToSearchCandidate(groove, candidateIds[index], filter)
   );
 
   // Ensure we always return 3 candidates (pad with defaults if needed)
